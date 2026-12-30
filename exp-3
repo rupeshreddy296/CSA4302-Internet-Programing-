@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SwiftBus — Online Bus Ticket Booking System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .modal-backdrop { background-color: rgba(15, 23, 42, 0.55); backdrop-filter: blur(2px); }
+    .seat { transition: all 0.15s; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-white"></div>
+
+  <!-- Navbar -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+      <button onclick="switchView('search')" class="flex items-center gap-2.5 text-left">
+        <div class="w-9 h-9 rounded-lg bg-amber-500 text-white flex items-center justify-center font-bold text-lg">B</div>
+        <div>
+          <span class="font-bold text-slate-900 block leading-tight">SwiftBus</span>
+          <span class="text-[11px] text-slate-500 block">Bus Ticket Booking</span>
+        </div>
+      </button>
+      <div class="hidden md:flex items-center gap-1">
+        <button onclick="switchView('search')" data-view="search" class="nav-btn px-3 py-2 rounded-md text-sm font-medium hover:bg-slate-100">Search Buses</button>
+        <button onclick="switchView('user')" data-view="user" id="nav-user" class="nav-btn hidden px-3 py-2 rounded-md text-sm font-medium hover:bg-slate-100">My Bookings</button>
+        <button onclick="switchView('admin')" data-view="admin" id="nav-admin" class="nav-btn hidden px-3 py-2 rounded-md text-sm font-medium hover:bg-slate-100">Admin Panel</button>
+      </div>
+      <div class="flex items-center gap-2" id="auth-area"></div>
+    </div>
+  </nav>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-8">
+    <!-- SEARCH & BUS LIST -->
+    <section id="view-search" class="view-section">
+      <div class="bg-gradient-to-r from-amber-500 to-orange-600 rounded-2xl p-6 sm:p-8 text-white mb-8 shadow-sm">
+        <h1 class="text-2xl sm:text-3xl font-bold mb-2">Book Your Bus Journey</h1>
+        <p class="text-amber-50 text-sm mb-5">Search by route, date, and category. Select your preferred seats and get instant confirmation.</p>
+        <form onsubmit="renderBuses(event)" class="bg-white rounded-xl p-3 text-slate-800 grid grid-cols-1 sm:grid-cols-4 gap-3 shadow">
+          <input id="srch-from" type="text" placeholder="From (e.g. Chennai)" class="px-3 py-2 border border-slate-200 rounded-lg text-sm">
+          <input id="srch-to" type="text" placeholder="To (e.g. Bangalore)" class="px-3 py-2 border border-slate-200 rounded-lg text-sm">
+          <input id="srch-date" type="date" class="px-3 py-2 border border-slate-200 rounded-lg text-sm">
+          <button type="submit" class="bg-amber-500 hover:bg-amber-600 text-white font-semibold text-sm rounded-lg py-2">Search Buses</button>
+        </form>
+      </div>
+
+      <!-- News Banner -->
+      <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 text-sm text-amber-900">
+        <strong class="font-semibold">Latest News:</strong> <span id="news-banner"></span>
+      </div>
+
+      <div id="bus-list" class="space-y-4"></div>
+    </section>
+
+    <!-- USER DASHBOARD -->
+    <section id="view-user" class="view-section hidden space-y-6">
+      <div class="flex flex-wrap justify-between items-center gap-3">
+        <div>
+          <h2 class="text-2xl font-bold text-slate-900">My Bookings</h2>
+          <p class="text-sm text-slate-500">View your ticket history or cancel upcoming journeys.</p>
+        </div>
+        <button onclick="openAuthModal('change')" class="px-3.5 py-2 text-xs font-semibold border border-slate-300 rounded-lg hover:bg-slate-100">Change Password</button>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase">
+              <tr>
+                <th class="px-4 py-3">Ticket ID</th>
+                <th class="px-4 py-3">Bus & Route</th>
+                <th class="px-4 py-3">Date / Time</th>
+                <th class="px-4 py-3">Seats</th>
+                <th class="px-4 py-3">Fare</th>
+                <th class="px-4 py-3">Status</th>
+                <th class="px-4 py-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="user-bookings-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADMIN PANEL -->
+    <section id="view-admin" class="view-section hidden space-y-6">
+      <div class="flex flex-wrap justify-between items-center gap-4">
+        <h2 class="text-2xl font-bold text-slate-900">Admin Panel</h2>
+        <div class="flex flex-wrap gap-1.5 bg-white p-1 rounded-xl border border-slate-200">
+          <button onclick="switchAdminTab('buses')" data-atab="buses" class="atab-btn px-3 py-1.5 rounded-lg text-sm font-medium">Buses & Categories</button>
+          <button onclick="switchAdminTab('users')" data-atab="users" class="atab-btn px-3 py-1.5 rounded-lg text-sm font-medium">Users & News</button>
+          <button onclick="switchAdminTab('reports')" data-atab="reports" class="atab-btn px-3 py-1.5 rounded-lg text-sm font-medium">Reports</button>
+        </div>
+      </div>
+
+      <!-- Admin: Buses -->
+      <div id="atab-buses" class="admin-tab space-y-5">
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <h3 class="font-bold text-slate-800 mb-3">Add Bus Category</h3>
+          <form onsubmit="handleAddCategory(event)" class="flex gap-2 max-w-md">
+            <input id="new-cat" required type="text" placeholder="e.g. Volvo Multi-Axle, AC Sleeper" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm">
+            <button type="submit" class="px-4 py-2 bg-amber-500 text-white text-sm font-semibold rounded-lg hover:bg-amber-600">Add</button>
+          </form>
+          <div id="cat-tags" class="flex flex-wrap gap-2 mt-3"></div>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <h3 class="font-bold text-slate-800 mb-3">Add / Update Bus</h3>
+          <form onsubmit="handleSaveBus(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input id="b-name" required type="text" placeholder="Bus Operator / Name" class="px-3 py-2 border rounded-lg text-sm">
+            <select id="b-cat" required class="px-3 py-2 border rounded-lg text-sm"></select>
+            <input id="b-route" required type="text" placeholder="Route (e.g. Chennai - Bangalore)" class="px-3 py-2 border rounded-lg text-sm">
+            <input id="b-time" required type="text" placeholder="Departure Time (e.g. 10:00 PM)" class="px-3 py-2 border rounded-lg text-sm">
+            <input id="b-fare" required type="number" min="5" placeholder="Fare ($)" class="px-3 py-2 border rounded-lg text-sm">
+            <input id="b-seats" required type="number" min="4" max="40" value="16" placeholder="Total Seats" class="px-3 py-2 border rounded-lg text-sm">
+            <input id="b-desc" type="text" placeholder="Description / Amenities" class="sm:col-span-2 px-3 py-2 border rounded-lg text-sm">
+            <button type="submit" class="bg-slate-900 text-white text-sm font-semibold rounded-lg py-2 hover:bg-slate-800">Save Bus</button>
+          </form>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-600"><tr><th class="px-4 py-3">Bus</th><th class="px-4 py-3">Category</th><th class="px-4 py-3">Route</th><th class="px-4 py-3">Fare</th><th class="px-4 py-3 text-right">Action</th></tr></thead>
+            <tbody id="admin-bus-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Admin: Users & News -->
+      <div id="atab-users" class="admin-tab hidden space-y-5">
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <h3 class="font-bold text-slate-800 mb-2">Manage News / Announcements</h3>
+          <form onsubmit="handleSaveNews(event)" class="flex gap-2">
+            <input id="news-input" required type="text" class="flex-1 px-3 py-2 border rounded-lg text-sm">
+            <button type="submit" class="px-4 py-2 bg-amber-500 text-white text-sm font-semibold rounded-lg">Update News</button>
+          </form>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+          <div class="p-4 border-b font-semibold text-slate-800">Registered Users</div>
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-600"><tr><th class="px-4 py-3">Name</th><th class="px-4 py-3">Email</th><th class="px-4 py-3">Role</th></tr></thead>
+            <tbody id="admin-users-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Admin: Reports -->
+      <div id="atab-reports" class="admin-tab hidden space-y-5">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" id="report-cards"></div>
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex justify-between items-center">
+          <div>
+            <h3 class="font-bold text-slate-800">Export Booking Report</h3>
+            <p class="text-xs text-slate-500">Generate a printable summary of all bus bookings and revenue.</p>
+          </div>
+          <button onclick="window.print()" class="px-4 py-2 bg-slate-900 text-white text-sm font-semibold rounded-lg hover:bg-slate-800">Print Report</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Auth Modal -->
+  <div id="auth-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+      <div class="flex justify-between items-center mb-4">
+        <h3 id="auth-title" class="text-xl font-bold">Login</h3>
+        <button onclick="closeModal('auth-modal')" class="text-slate-400 text-xl">&times;</button>
+      </div>
+      <form id="login-form" onsubmit="handleLogin(event)" class="space-y-3">
+        <input id="l-email" required type="email" placeholder="Email" class="w-full px-3 py-2 border rounded-lg text-sm">
+        <input id="l-pass" required type="password" placeholder="Password" class="w-full px-3 py-2 border rounded-lg text-sm">
+        <button type="submit" class="w-full py-2.5 bg-amber-500 text-white font-semibold text-sm rounded-lg hover:bg-amber-600">Sign In</button>
+        <div class="flex justify-between text-xs pt-1">
+          <button type="button" onclick="openAuthModal('forgot')" class="text-amber-600 hover:underline">Forgot Password?</button>
+          <button type="button" onclick="openAuthModal('register')" class="text-slate-600 hover:underline">Create Account</button>
+        </div>
+        <div class="flex gap-2 pt-2 border-t">
+          <button type="button" onclick="quickFill('user')" class="flex-1 py-1.5 text-xs bg-slate-100 rounded">Fill User</button>
+          <button type="button" onclick="quickFill('admin')" class="flex-1 py-1.5 text-xs bg-amber-50 text-amber-700 rounded">Fill Admin</button>
+        </div>
+      </form>
+      <form id="register-form" onsubmit="handleRegister(event)" class="hidden space-y-3">
+        <input id="r-name" required type="text" placeholder="Full Name" class="w-full px-3 py-2 border rounded-lg text-sm">
+        <input id="r-email" required type="email" placeholder="Email" class="w-full px-3 py-2 border rounded-lg text-sm">
+        <input id="r-pass" required type="password" placeholder="Password" class="w-full px-3 py-2 border rounded-lg text-sm">
+        <button type="submit" class="w-full py-2.5 bg-amber-500 text-white font-semibold text-sm rounded-lg">Register</button>
+      </form>
+      <form id="forgot-form" onsubmit="handleForgot(event)" class="hidden space-y-3">
+        <input id="f-email" required type="email" placeholder="Enter registered email" class="w-full px-3 py-2 border rounded-lg text-sm">
+        <button type="submit" class="w-full py-2.5 bg-amber-500 text-white font-semibold text-sm rounded-lg">Send Reset Link</button>
+      </form>
+      <form id="change-form" onsubmit="handleChangePass(event)" class="hidden space-y-3">
+        <input id="c-newpass" required type="password" placeholder="New Password" class="w-full px-3 py-2 border rounded-lg text-sm">
+        <button type="submit" class="w-full py-2.5 bg-amber-500 text-white font-semibold text-sm rounded-lg">Update Password</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Seat Selection Modal -->
+  <div id="seat-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6">
+      <div class="flex justify-between items-center mb-3">
+        <h3 id="seat-bus-title" class="text-lg font-bold">Select Seats</h3>
+        <button onclick="closeModal('seat-modal')" class="text-slate-400 text-xl">&times;</button>
+      </div>
+      <p class="text-xs text-slate-500 mb-3">Click available seats to select. Selected: <span id="selected-seats-lbl" class="font-bold text-slate-800">None</span></p>
+      <div id="seat-grid" class="grid grid-cols-4 gap-2 mb-4 bg-slate-50 p-4 rounded-xl"></div>
+      <form onsubmit="handleConfirmBooking(event)" class="space-y-3">
+        <input id="p-name" required type="text" placeholder="Primary Passenger Name" class="w-full px-3 py-2 border rounded-lg text-sm">
+        <div class="flex justify-between text-sm font-bold pt-1">
+          <span>Total Fare</span><span id="seat-total">$0</span>
+        </div>
+        <button type="submit" class="w-full py-2.5 bg-amber-500 text-white font-semibold text-sm rounded-lg hover:bg-amber-600">Pay & Book Ticket</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Comments Modal -->
+  <div id="comment-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="text-lg font-bold">Bus Comments</h3>
+        <button onclick="closeModal('comment-modal')" class="text-slate-400 text-xl">&times;</button>
+      </div>
+      <div id="comments-list" class="space-y-2 max-h-48 overflow-y-auto mb-3"></div>
+      <form onsubmit="handleAddComment(event)" class="flex gap-2">
+        <input id="cm-text" required type="text" placeholder="Post a comment..." class="flex-1 px-3 py-2 border rounded-lg text-sm">
+        <button type="submit" class="px-4 py-2 bg-amber-500 text-white text-sm font-semibold rounded-lg">Post</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const DB_KEY = 'swiftbus_db_v1';
+    const DEFAULT_DB = {
+      users: [
+        { id: 'u-admin', name: 'Admin Manager', email: 'admin@swiftbus.com', password: 'admin123', role: 'admin' },
+        { id: 'u-1', name: 'K. Rupesh', email: 'user@swiftbus.com', password: 'user123', role: 'user' }
+      ],
+      categories: ['Volvo Multi-Axle', 'AC Sleeper', 'Non-AC Seater'],
+      news: 'Festive offer: 10% instant discount on all Volvo Multi-Axle weekend bookings!',
+      buses: [
+        { id: 'bus-1', name: 'KPN Travels', category: 'Volvo Multi-Axle', route: 'Chennai - Bangalore', time: '10:30 PM', fare: 25, totalSeats: 16, bookedSeats: [1, 2, 5], desc: 'Charging point, Wi-Fi, Water bottle, Blanket', comments: [{ user: 'Arjun', text: 'Very punctual and comfortable.' }] },
+        { id: 'bus-2', name: 'Parveen Express', category: 'AC Sleeper', route: 'Chennai - Hyderabad', time: '09:00 PM', fare: 32, totalSeats: 16, bookedSeats: [3, 4], desc: 'Push-back sleeper berths, Live GPS tracking', comments: [{ user: 'Sneha', text: 'Clean blankets and smooth ride.' }] }
+      ],
+      bookings: [
+        { id: 'BT-101', userId: 'u-1', busId: 'bus-1', route: 'Chennai - Bangalore', date: '2026-12-31', time: '10:30 PM', seats: [1, 2], fare: 50, status: 'Confirmed' }
+      ],
+      currentUser: null
+    };
+
+    let db = JSON.parse(localStorage.getItem(DB_KEY)) || structuredClone(DEFAULT_DB);
+    let activeBusId = null, selectedSeats = [];
+    function saveDB() { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+    function toast(msg, err = false) {
+      const t = document.getElementById('toast'); t.textContent = msg;
+      t.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-white ${err ? 'bg-rose-600' : 'bg-emerald-600'}`;
+      t.classList.remove('hidden'); setTimeout(() => t.classList.add('hidden'), 3000);
+    }
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    function switchView(v) {
+      document.querySelectorAll('.view-section').forEach(s => s.classList.add('hidden'));
+      document.getElementById(`view-${v}`).classList.remove('hidden');
+      if (v === 'search') renderBuses();
+      if (v === 'user') renderUserBookings();
+      if (v === 'admin') switchAdminTab('buses');
+    }
+    function updateAuthUI() {
+      const area = document.getElementById('auth-area');
+      document.getElementById('nav-user').classList.toggle('hidden', db.currentUser?.role !== 'user');
+      document.getElementById('nav-admin').classList.toggle('hidden', db.currentUser?.role !== 'admin');
+      area.innerHTML = db.currentUser
+        ? `<span class="text-xs font-medium text-slate-600 hidden sm:inline">${db.currentUser.name}</span><button onclick="logout()" class="px-3 py-1.5 text-xs font-semibold border rounded-lg hover:bg-slate-100">Logout</button>`
+        : `<button onclick="openAuthModal('login')" class="px-3 py-1.5 text-sm font-medium text-amber-600 hover:bg-amber-50 rounded-lg">Login</button><button onclick="openAuthModal('register')" class="px-3 py-1.5 text-sm font-medium bg-amber-500 text-white rounded-lg">Register</button>`;
+    }
+    function openAuthModal(mode) {
+      ['login', 'register', 'forgot', 'change'].forEach(m => document.getElementById(`${m}-form`).classList.toggle('hidden', m !== mode));
+      document.getElementById('auth-title').textContent = { login: 'Login', register: 'Register', forgot: 'Forgot Password', change: 'Change Password' }[mode];
+      openModal('auth-modal');
+    }
+    function quickFill(role) {
+      document.getElementById('l-email').value = role === 'admin' ? 'admin@swiftbus.com' : 'user@swiftbus.com';
+      document.getElementById('l-pass').value = role === 'admin' ? 'admin123' : 'user123';
+    }
+    function handleLogin(e) {
+      e.preventDefault();
+      const u = db.users.find(x => x.email === document.getElementById('l-email').value.trim() && x.password === document.getElementById('l-pass').value);
+      if (!u) return toast('Invalid credentials', true);
+      db.currentUser = u; saveDB(); closeModal('auth-modal'); updateAuthUI();
+      toast(`Welcome, ${u.name}!`); switchView(u.role === 'admin' ? 'admin' : 'search');
+    }
+    function handleRegister(e) {
+      e.preventDefault();
+      const email = document.getElementById('r-email').value.trim();
+      if (db.users.some(u => u.email === email)) return toast('Email already registered', true);
+      const u = { id: 'u-' + Date.now(), name: document.getElementById('r-name').value.trim(), email, password: document.getElementById('r-pass').value, role: 'user' };
+      db.users.push(u); db.currentUser = u; saveDB(); closeModal('auth-modal'); updateAuthUI(); toast('Registered successfully!');
+    }
+    function handleForgot(e) { e.preventDefault(); closeModal('auth-modal'); toast('Password reset link sent to your email.'); }
+    function handleChangePass(e) {
+      e.preventDefault();
+      const u = db.users.find(x => x.id === db.currentUser.id);
+      u.password = document.getElementById('c-newpass').value; db.currentUser = u; saveDB();
+      closeModal('auth-modal'); toast('Password updated!');
+    }
+    function logout() { db.currentUser = null; saveDB(); updateAuthUI(); switchView('search'); toast('Logged out.'); }
+
+    function renderBuses(e) {
+      if (e) e.preventDefault();
+      document.getElementById('news-banner').textContent = db.news;
+      const from = (document.getElementById('srch-from').value || '').toLowerCase();
+      const to = (document.getElementById('srch-to').value || '').toLowerCase();
+      const list = db.buses.filter(b => b.route.toLowerCase().includes(from) && b.route.toLowerCase().includes(to));
+      document.getElementById('bus-list').innerHTML = list.map(b => `
+        <div class="bg-white rounded-xl border border-slate-200 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              <span class="text-xs font-semibold bg-amber-100 text-amber-800 px-2 py-0.5 rounded">${b.category}</span>
+              <span class="text-xs text-slate-500">${b.totalSeats - b.bookedSeats.length} seats available</span>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900">${b.name}</h3>
+            <p class="text-sm text-slate-600">${b.route} &bull; Departs <strong>${b.time}</strong></p>
+            <p class="text-xs text-slate-500 mt-1">${b.desc}</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="text-right"><span class="text-xl font-bold text-slate-900">$${b.fare}</span><span class="block text-[11px] text-slate-500">per seat</span></div>
+            <button onclick="openComments('${b.id}')" class="px-3 py-2 text-xs font-semibold border rounded-lg hover:bg-slate-50">Comments (${b.comments.length})</button>
+            <button onclick="openSeatModal('${b.id}')" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold rounded-lg">Select Seats</button>
+          </div>
+        </div>`).join('') || `<p class="text-center text-slate-500 py-8">No buses found for this route.</p>`;
+    }
+
+    function openSeatModal(busId) {
+      if (!db.currentUser) { toast('Please login to book seats.', true); return openAuthModal('login'); }
+      activeBusId = busId; selectedSeats = [];
+      const b = db.buses.find(x => x.id === busId);
+      document.getElementById('seat-bus-title').textContent = `${b.name} — ${b.route}`;
+      document.getElementById('p-name').value = db.currentUser.name;
+      renderSeatGrid(b); openModal('seat-modal');
+    }
+    function renderSeatGrid(b) {
+      let html = '';
+      for (let i = 1; i <= b.totalSeats; i++) {
+        const booked = b.bookedSeats.includes(i), sel = selectedSeats.includes(i);
+        html += `<button type="button" ${booked ? 'disabled' : ''} onclick="toggleSeat(${i})" class="seat py-2 rounded-lg text-xs font-bold ${booked ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : sel ? 'bg-amber-500 text-white' : 'bg-white border border-slate-300 hover:border-amber-500'}">S${i}</button>`;
+      }
+      document.getElementById('seat-grid').innerHTML = html;
+      document.getElementById('selected-seats-lbl').textContent = selectedSeats.length ? selectedSeats.map(s => 'S' + s).join(', ') : 'None';
+      document.getElementById('seat-total').textContent = `$${selectedSeats.length * b.fare}`;
+    }
+    function toggleSeat(num) {
+      selectedSeats = selectedSeats.includes(num) ? selectedSeats.filter(x => x !== num) : [...selectedSeats, num];
+      renderSeatGrid(db.buses.find(x => x.id === activeBusId));
+    }
+    function handleConfirmBooking(e) {
+      e.preventDefault();
+      if (!selectedSeats.length) return toast('Select at least one seat.', true);
+      const b = db.buses.find(x => x.id === activeBusId);
+      b.bookedSeats.push(...selectedSeats);
+      const id = 'BT-' + Math.floor(100 + Math.random() * 900);
+      db.bookings.unshift({
+        id, userId: db.currentUser.id, busId: b.id, route: b.route,
+        date: document.getElementById('srch-date').value || new Date().toISOString().split('T')[0],
+        time: b.time, seats: [...selectedSeats], fare: selectedSeats.length * b.fare, status: 'Confirmed'
+      });
+      saveDB(); closeModal('seat-modal'); renderBuses();
+      toast(`Ticket ${id} confirmed! Email sent to ${db.currentUser.email}`);
+    }
+
+    function openComments(busId) {
+      activeBusId = busId;
+      const b = db.buses.find(x => x.id === busId);
+      document.getElementById('comments-list').innerHTML = b.comments.map(c => `<div class="bg-slate-50 p-2.5 rounded-lg text-xs"><strong>${c.user}:</strong> ${c.text}</div>`).join('') || '<p class="text-xs text-slate-500">No comments yet.</p>';
+      openModal('comment-modal');
+    }
+    function handleAddComment(e) {
+      e.preventDefault();
+      const b = db.buses.find(x => x.id === activeBusId);
+      b.comments.push({ user: db.currentUser ? db.currentUser.name : 'Guest', text: document.getElementById('cm-text').value.trim() });
+      document.getElementById('cm-text').value = ''; saveDB(); openComments(activeBusId); renderBuses();
+    }
+
+    function renderUserBookings() {
+      const list = db.bookings.filter(b => b.userId === db.currentUser?.id);
+      document.getElementById('user-bookings-body').innerHTML = list.map(bk => `
+        <tr><td class="px-4 py-3 font-semibold">${bk.id}</td><td class="px-4 py-3">${bk.route}</td><td class="px-4 py-3">${bk.date} ${bk.time}</td>
+        <td class="px-4 py-3">${bk.seats.map(s => 'S' + s).join(', ')}</td><td class="px-4 py-3 font-semibold">$${bk.fare}</td>
+        <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-xs font-semibold ${bk.status === 'Confirmed' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${bk.status}</span></td>
+        <td class="px-4 py-3 text-right">${bk.status === 'Confirmed' ? `<button onclick="cancelBusTicket('${bk.id}')" class="text-xs font-semibold text-rose-600 hover:underline">Cancel</button>` : '—'}</td></tr>`).join('') || `<tr><td colspan="7" class="px-4 py-6 text-center text-slate-500">No bookings yet.</td></tr>`;
+    }
+    function cancelBusTicket(id) {
+      if (!confirm('Cancel this bus ticket?')) return;
+      const bk = db.bookings.find(x => x.id === id); bk.status = 'Cancelled';
+      const b = db.buses.find(x => x.id === bk.busId);
+      if (b) b.bookedSeats = b.bookedSeats.filter(s => !bk.seats.includes(s));
+      saveDB(); renderUserBookings(); toast('Ticket cancelled and seats released.');
+    }
+
+    function switchAdminTab(tab) {
+      document.querySelectorAll('.admin-tab').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`atab-${tab}`).classList.remove('hidden');
+      document.querySelectorAll('.atab-btn').forEach(b => { b.classList.toggle('bg-amber-500', b.dataset.atab === tab); b.classList.toggle('text-white', b.dataset.atab === tab); });
+      if (tab === 'buses') renderAdminBuses();
+      if (tab === 'users') {
+        document.getElementById('news-input').value = db.news;
+        document.getElementById('admin-users-body').innerHTML = db.users.map(u => `<tr><td class="px-4 py-3">${u.name}</td><td class="px-4 py-3">${u.email}</td><td class="px-4 py-3 capitalize">${u.role}</td></tr>`).join('');
+      }
+      if (tab === 'reports') {
+        const rev = db.bookings.filter(b => b.status === 'Confirmed').reduce((s, b) => s + b.fare, 0);
+        document.getElementById('report-cards').innerHTML = `
+          <div class="bg-white p-5 rounded-xl border"><p class="text-xs text-slate-500">Total Buses</p><p class="text-2xl font-bold">${db.buses.length}</p></div>
+          <div class="bg-white p-5 rounded-xl border"><p class="text-xs text-slate-500">Total Bookings</p><p class="text-2xl font-bold">${db.bookings.length}</p></div>
+          <div class="bg-white p-5 rounded-xl border"><p class="text-xs text-slate-500">Confirmed Revenue</p><p class="text-2xl font-bold text-emerald-600">$${rev}</p></div>`;
+      }
+    }
+    function renderAdminBuses() {
+      document.getElementById('cat-tags').innerHTML = db.categories.map(c => `<span class="text-xs bg-slate-100 px-2.5 py-1 rounded-full">${c}</span>`).join('');
+      document.getElementById('b-cat').innerHTML = db.categories.map(c => `<option value="${c}">${c}</option>`).join('');
+      document.getElementById('admin-bus-body').innerHTML = db.buses.map(b => `<tr><td class="px-4 py-3 font-medium">${b.name}</td><td class="px-4 py-3">${b.category}</td><td class="px-4 py-3">${b.route}</td><td class="px-4 py-3">$${b.fare}</td><td class="px-4 py-3 text-right"><button onclick="deleteBus('${b.id}')" class="text-xs text-rose-600 font-semibold hover:underline">Delete</button></td></tr>`).join('');
+    }
+    function handleAddCategory(e) { e.preventDefault(); const c = document.getElementById('new-cat').value.trim(); if (!db.categories.includes(c)) db.categories.push(c); e.target.reset(); saveDB(); renderAdminBuses(); toast('Category added.'); }
+    function handleSaveBus(e) {
+      e.preventDefault();
+      db.buses.push({ id: 'bus-' + Date.now(), name: document.getElementById('b-name').value.trim(), category: document.getElementById('b-cat').value, route: document.getElementById('b-route').value.trim(), time: document.getElementById('b-time').value.trim(), fare: parseFloat(document.getElementById('b-fare').value), totalSeats: parseInt(document.getElementById('b-seats').value, 10), bookedSeats: [], desc: document.getElementById('b-desc').value.trim(), comments: [] });
+      e.target.reset(); saveDB(); renderAdminBuses(); toast('Bus added.');
+    }
+    function deleteBus(id) { db.buses = db.buses.filter(b => b.id !== id); saveDB(); renderAdminBuses(); toast('Bus deleted.'); }
+    function handleSaveNews(e) { e.preventDefault(); db.news = document.getElementById('news-input').value.trim(); saveDB(); toast('News updated.'); }
+
+    updateAuthUI(); renderBuses();
+  </script>
+</body>
+</html>

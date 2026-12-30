@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GrandStay — Online Hotel Room Booking System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .modal-backdrop { background-color: rgba(15, 23, 42, 0.55); backdrop-filter: blur(2px); }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-white"></div>
+
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <button onclick="switchView('home')" class="flex items-center gap-2.5 text-left">
+        <div class="w-9 h-9 rounded-lg bg-teal-600 text-white flex items-center justify-center font-bold text-lg">G</div>
+        <div>
+          <span class="font-bold text-slate-900 tracking-tight block leading-tight">GrandStay</span>
+          <span class="text-[11px] text-slate-500 font-medium block">Hotel Booking System</span>
+        </div>
+      </button>
+      <div class="hidden lg:flex items-center gap-1">
+        <button onclick="switchView('home')" data-view="home" class="nav-btn px-3 py-2 rounded-md text-sm font-medium text-slate-600 hover:bg-slate-100">Rooms</button>
+        <button onclick="switchView('info')" data-view="info" class="nav-btn px-3 py-2 rounded-md text-sm font-medium text-slate-600 hover:bg-slate-100">Guide & Info</button>
+        <button onclick="switchView('user')" data-view="user" id="nav-user" class="nav-btn hidden px-3 py-2 rounded-md text-sm font-medium text-slate-600 hover:bg-slate-100">My Dashboard</button>
+        <button onclick="switchView('admin')" data-view="admin" id="nav-admin" class="nav-btn hidden px-3 py-2 rounded-md text-sm font-medium text-slate-600 hover:bg-slate-100">Admin Panel</button>
+      </div>
+      <div class="flex items-center gap-2" id="auth-area">
+        <button onclick="openAuthModal('login')" class="px-3.5 py-2 text-sm font-medium text-teal-700 hover:bg-teal-50 rounded-lg">Login</button>
+        <button onclick="openAuthModal('register')" class="px-3.5 py-2 text-sm font-medium bg-teal-600 text-white hover:bg-teal-700 rounded-lg shadow-sm">Register</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- HOME -->
+    <section id="view-home" class="view-section fade-in">
+      <div class="bg-gradient-to-r from-teal-700 to-cyan-700 rounded-2xl p-6 sm:p-10 text-white mb-8 shadow-sm">
+        <div class="max-w-3xl">
+          <h1 class="text-2xl sm:text-3xl font-bold mb-2">Find Your Perfect Stay</h1>
+          <p class="text-teal-100 text-sm sm:text-base mb-6">Check real-time availability across our four room categories, compare amenities, and book securely online. Free changes & cancellations up to 3 days before arrival.</p>
+        </div>
+        <form onsubmit="handleSearchRooms(event)" class="bg-white rounded-xl p-3 text-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 shadow-md">
+          <div><label class="block text-[11px] font-semibold text-slate-500 uppercase px-1">Destination</label><input id="search-dest" type="text" value="Chennai" class="w-full px-2 py-1.5 text-sm font-medium focus:outline-none"></div>
+          <div><label class="block text-[11px] font-semibold text-slate-500 uppercase px-1">Check-in</label><input id="search-in" type="date" required class="w-full px-2 py-1.5 text-sm font-medium focus:outline-none"></div>
+          <div><label class="block text-[11px] font-semibold text-slate-500 uppercase px-1">Check-out</label><input id="search-out" type="date" required class="w-full px-2 py-1.5 text-sm font-medium focus:outline-none"></div>
+          <div><label class="block text-[11px] font-semibold text-slate-500 uppercase px-1">Guests</label><select id="search-guests" class="w-full px-2 py-1.5 text-sm font-medium focus:outline-none bg-transparent"><option value="1">1 Guest</option><option value="2" selected>2 Guests</option><option value="3">3 Guests</option><option value="4">4 Guests</option></select></div>
+          <button type="submit" class="bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm rounded-lg py-2.5 px-4 transition">Check Availability</button>
+        </form>
+      </div>
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-bold text-slate-900">Available Room Types</h2>
+        <span id="availability-note" class="text-xs font-medium text-slate-500">Showing live inventory</span>
+      </div>
+      <div id="rooms-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10"></div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-bold text-slate-900">Guest Reviews & Ratings</h3>
+          <button onclick="openReviewModal()" class="text-xs font-semibold text-teal-700 hover:underline">+ Write a Review</button>
+        </div>
+        <div id="reviews-list" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- INFO -->
+    <section id="view-info" class="view-section hidden fade-in space-y-6">
+      <div><h2 class="text-2xl font-bold text-slate-900">Hotel Information & Guest Guide</h2><p class="text-sm text-slate-500">Everything you need to know about our rooms, policies, and local travel.</p></div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-white p-6 rounded-xl border border-slate-200"><h3 class="font-bold text-teal-700 mb-2">About Us</h3><p id="static-about" class="text-sm text-slate-600 whitespace-pre-line"></p></div>
+        <div class="bg-white p-6 rounded-xl border border-slate-200"><h3 class="font-bold text-teal-700 mb-2">Contact Us</h3><p id="static-contact" class="text-sm text-slate-600 whitespace-pre-line"></p></div>
+        <div class="bg-white p-6 rounded-xl border border-slate-200"><h3 class="font-bold text-teal-700 mb-2">Room Information Overview</h3><p id="static-roomInfo" class="text-sm text-slate-600 whitespace-pre-line"></p></div>
+        <div class="bg-white p-6 rounded-xl border border-slate-200"><h3 class="font-bold text-teal-700 mb-2">Customer Service Q&A</h3><p id="static-faq" class="text-sm text-slate-600 whitespace-pre-line"></p></div>
+        <div class="bg-white p-6 rounded-xl border border-slate-200"><h3 class="font-bold text-teal-700 mb-2">Local Travel & Shipping Guide</h3><p id="static-travel" class="text-sm text-slate-600 whitespace-pre-line"></p></div>
+        <div class="bg-white p-6 rounded-xl border border-slate-200"><h3 class="font-bold text-teal-700 mb-2">Privacy Policy</h3><p id="static-privacy" class="text-sm text-slate-600 whitespace-pre-line"></p></div>
+      </div>
+    </section>
+
+    <!-- USER DASHBOARD -->
+    <section id="view-user" class="view-section hidden fade-in">
+      <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div><h2 class="text-2xl font-bold text-slate-900">My Dashboard</h2><p class="text-sm text-slate-500">Manage your bookings (change or cancel up to 3 days before arrival) and update your profile.</p></div>
+        <div class="flex gap-1.5 bg-white p-1 rounded-xl border border-slate-200">
+          <button onclick="switchUserTab('bookings')" data-utab="bookings" class="utab-btn px-4 py-1.5 rounded-lg text-sm font-medium">My Bookings</button>
+          <button onclick="switchUserTab('profile')" data-utab="profile" class="utab-btn px-4 py-1.5 rounded-lg text-sm font-medium">My Profile</button>
+        </div>
+      </div>
+      <div id="utab-bookings" class="user-tab bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-200 font-semibold text-slate-800">Booking History</div>
+        <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-50 text-slate-600 text-xs uppercase"><tr><th class="px-4 py-3">Booking ID</th><th class="px-4 py-3">Room Type</th><th class="px-4 py-3">Check-in</th><th class="px-4 py-3">Check-out</th><th class="px-4 py-3">Guests</th><th class="px-4 py-3">Total</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Actions</th></tr></thead><tbody id="user-bookings-body" class="divide-y divide-slate-100"></tbody></table></div>
+      </div>
+      <div id="utab-profile" class="user-tab hidden bg-white rounded-xl border border-slate-200 shadow-sm p-6 max-w-xl">
+        <h3 class="text-lg font-bold text-slate-900 mb-4">View / Modify Profile</h3>
+        <form onsubmit="handleUpdateProfile(event)" class="space-y-4">
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Full Name</label><input id="prof-name" required type="text" class="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm"></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Email (Read-only)</label><input id="prof-email" readonly type="email" class="w-full px-3.5 py-2 border border-slate-200 bg-slate-100 rounded-lg text-sm text-slate-500"></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Phone Number</label><input id="prof-phone" required type="text" class="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm"></div>
+          <button type="submit" class="px-5 py-2 bg-teal-600 text-white text-sm font-medium rounded-lg hover:bg-teal-700">Save Profile</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ADMIN DASHBOARD -->
+    <section id="view-admin" class="view-section hidden fade-in">
+      <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div><h2 class="text-2xl font-bold text-slate-900">Administrator Panel</h2><p class="text-sm text-slate-500">Manage room pricing & quantities, all guest bookings, and static page content.</p></div>
+        <div class="flex flex-wrap gap-1.5 bg-white p-1 rounded-xl border border-slate-200">
+          <button onclick="switchAdminTab('rooms')" data-atab="rooms" class="atab-btn px-3 py-1.5 rounded-lg text-sm font-medium">Rooms & Prices</button>
+          <button onclick="switchAdminTab('bookings')" data-atab="bookings" class="atab-btn px-3 py-1.5 rounded-lg text-sm font-medium">All Bookings</button>
+          <button onclick="switchAdminTab('pages')" data-atab="pages" class="atab-btn px-3 py-1.5 rounded-lg text-sm font-medium">Static Pages</button>
+        </div>
+      </div>
+      <div id="atab-rooms" class="admin-tab bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden"><div class="p-4 border-b border-slate-200 font-semibold text-slate-800">Manage 4 Room Types (Quantity & Price)</div><div id="admin-rooms-list" class="p-4 grid grid-cols-1 md:grid-cols-2 gap-4"></div></div>
+      <div id="atab-bookings" class="admin-tab hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden"><div class="p-4 border-b border-slate-200 font-semibold text-slate-800">All Guest Bookings</div><div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-50 text-slate-600 text-xs uppercase"><tr><th class="px-4 py-3">ID</th><th class="px-4 py-3">Guest</th><th class="px-4 py-3">Room</th><th class="px-4 py-3">Dates</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Actions</th></tr></thead><tbody id="admin-bookings-body" class="divide-y divide-slate-100"></tbody></table></div></div>
+      <div id="atab-pages" class="admin-tab hidden bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+        <h3 class="text-lg font-bold text-slate-900 mb-4">Modify Static Page Information</h3>
+        <form onsubmit="handleSaveStaticPages(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Room Information</label><textarea id="edit-roomInfo" rows="3" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></textarea></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">About Us</label><textarea id="edit-about" rows="3" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></textarea></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Contact Us</label><textarea id="edit-contact" rows="3" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></textarea></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Customer Service Q&A</label><textarea id="edit-faq" rows="3" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></textarea></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Local Travel & Shipping Guide</label><textarea id="edit-travel" rows="3" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></textarea></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Privacy Policy</label><textarea id="edit-privacy" rows="3" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></textarea></div>
+          <div class="md:col-span-2 flex justify-end"><button type="submit" class="px-5 py-2.5 bg-teal-600 text-white text-sm font-semibold rounded-lg hover:bg-teal-700">Save All Static Pages</button></div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 py-5 text-center text-xs text-slate-500">GrandStay Online Hotel Room Booking System &bull; <button onclick="resetDemoData()" class="text-teal-700 hover:underline font-medium">Reset Demo Data</button></footer>
+
+  <!-- Modals -->
+  <div id="auth-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 fade-in">
+      <div class="flex justify-between items-center mb-4"><h3 id="auth-title" class="text-xl font-bold text-slate-900">Login</h3><button onclick="closeModal('auth-modal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button></div>
+      <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+        <input id="login-email" required type="email" placeholder="Email" class="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm">
+        <input id="login-password" required type="password" placeholder="Password" class="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm">
+        <button type="submit" class="w-full py-2.5 bg-teal-600 text-white font-medium text-sm rounded-lg hover:bg-teal-700">Sign In</button>
+        <div class="pt-2 border-t border-slate-100 flex gap-2"><button type="button" onclick="quickFill('user')" class="flex-1 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 rounded-lg">Fill Guest</button><button type="button" onclick="quickFill('admin')" class="flex-1 py-1.5 text-xs font-medium bg-teal-50 hover:bg-teal-100 rounded-lg text-teal-700">Fill Admin</button></div>
+      </form>
+      <form id="register-form" onsubmit="handleRegister(event)" class="hidden space-y-3">
+        <input id="reg-name" required type="text" placeholder="Full Name" class="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm">
+        <input id="reg-email" required type="email" placeholder="Email Address" class="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm">
+        <input id="reg-phone" required type="text" placeholder="Phone Number" class="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm">
+        <input id="reg-password" required type="password" placeholder="Password" class="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm">
+        <button type="submit" class="w-full py-2.5 bg-teal-600 text-white font-medium text-sm rounded-lg hover:bg-teal-700">Create Account</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="book-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 fade-in">
+      <div class="flex justify-between items-center mb-3"><h3 class="text-lg font-bold text-slate-900">Complete Reservation</h3><button onclick="closeModal('book-modal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button></div>
+      <p id="book-room-summary" class="text-sm text-teal-700 font-semibold mb-4"></p>
+      <form onsubmit="handleConfirmBooking(event)" class="space-y-3">
+        <input type="hidden" id="book-room-id">
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-semibold text-slate-600 mb-1">Check-in</label><input id="bk-in" required type="date" onchange="calcBookingTotal()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+          <div><label class="block text-xs font-semibold text-slate-600 mb-1">Check-out</label><input id="bk-out" required type="date" onchange="calcBookingTotal()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+        </div>
+        <div><label class="block text-xs font-semibold text-slate-600 mb-1">Number of Guests</label><input id="bk-guests" required type="number" min="1" max="4" value="2" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+        <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-2"><div class="text-xs font-semibold text-slate-700">Payment Gateway (Simulated)</div><input required type="text" placeholder="Card Number (e.g. 4242 •••• •••• 4242)" class="w-full px-3 py-1.5 border border-slate-300 rounded text-xs bg-white"><div class="flex justify-between text-sm font-bold text-slate-900 pt-1"><span>Total Payable</span><span id="bk-total">$0</span></div></div>
+        <button type="submit" class="w-full py-2.5 bg-teal-600 text-white text-sm font-semibold rounded-lg hover:bg-teal-700">Pay & Confirm Booking</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="edit-booking-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 fade-in">
+      <div class="flex justify-between items-center mb-4"><h3 class="text-lg font-bold text-slate-900">Modify Booking</h3><button onclick="closeModal('edit-booking-modal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button></div>
+      <form onsubmit="handleSaveBookingEdit(event)" class="space-y-3">
+        <input type="hidden" id="eb-id">
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-semibold text-slate-600 mb-1">Check-in</label><input id="eb-in" required type="date" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+          <div><label class="block text-xs font-semibold text-slate-600 mb-1">Check-out</label><input id="eb-out" required type="date" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+        </div>
+        <div><label class="block text-xs font-semibold text-slate-600 mb-1">Guests</label><input id="eb-guests" required type="number" min="1" max="4" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+        <button type="submit" class="w-full py-2.5 bg-teal-600 text-white text-sm font-semibold rounded-lg hover:bg-teal-700">Save Changes</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="review-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 fade-in">
+      <div class="flex justify-between items-center mb-4"><h3 class="text-lg font-bold text-slate-900">Write a Review</h3><button onclick="closeModal('review-modal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button></div>
+      <form onsubmit="handleAddReview(event)" class="space-y-3">
+        <input id="rev-name" required type="text" placeholder="Your Name" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+        <select id="rev-rating" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"><option value="5">5 Stars — Excellent</option><option value="4">4 Stars — Very Good</option><option value="3">3 Stars — Good</option></select>
+        <textarea id="rev-text" required rows="3" placeholder="Share your experience..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></textarea>
+        <button type="submit" class="w-full py-2 bg-teal-600 text-white text-sm font-semibold rounded-lg hover:bg-teal-700">Submit Review</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const DB_KEY = 'grandstay_hotel_db_v1';
+    function futureDate(days) { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().split('T')[0]; }
+    const DEFAULT_DB = {
+      users: [
+        { id: 'u-admin', name: 'Hotel Admin', email: 'admin@grandstay.com', password: 'admin123', phone: '+91 98765 00001', role: 'admin' },
+        { id: 'u-guest', name: 'Priya Nair', email: 'guest@grandstay.com', password: 'guest123', phone: '+91 98765 43210', role: 'user' }
+      ],
+      rooms: [
+        { id: 'r-1', type: 'Standard Room', price: 80, totalQty: 8, maxGuests: 2, amenities: 'Free Wi-Fi, Queen Bed, AC, Smart TV', desc: 'Comfortable and cozy room ideal for solo travelers or couples.' },
+        { id: 'r-2', type: 'Deluxe Room', price: 130, totalQty: 6, maxGuests: 3, amenities: 'City View, King Bed, Mini-Bar, Breakfast', desc: 'Spacious room with modern decor and complimentary breakfast.' },
+        { id: 'r-3', type: 'Executive Suite', price: 210, totalQty: 4, maxGuests: 4, amenities: 'Living Area, Work Desk, Lounge Access, Bathtub', desc: 'Designed for business travelers and families seeking extra comfort.' },
+        { id: 'r-4', type: 'Presidential Suite', price: 380, totalQty: 2, maxGuests: 4, amenities: 'Panoramic View, Private Dining, Butler Service, Jacuzzi', desc: 'Our flagship luxury suite offering unmatched elegance and space.' }
+      ],
+      bookings: [
+        { id: 'BK-1001', userId: 'u-guest', roomId: 'r-2', checkIn: futureDate(6), checkOut: futureDate(9), guests: 2, total: 390, status: 'Confirmed' },
+        { id: 'BK-1002', userId: 'u-guest', roomId: 'r-1', checkIn: futureDate(1), checkOut: futureDate(3), guests: 1, total: 160, status: 'Confirmed' }
+      ],
+      reviews: [
+        { id: 'rv-1', name: 'Karthik R.', rating: 5, text: 'Immaculate rooms and very smooth online check-in process.' },
+        { id: 'rv-2', name: 'Meera S.', rating: 4, text: 'Loved the Deluxe Room breakfast and convenient location near the airport.' },
+        { id: 'rv-3', name: 'Daniel K.', rating: 5, text: 'Easy to reschedule my trip online before the 3-day window.' }
+      ],
+      staticPages: {
+        roomInfo: 'GrandStay offers 4 curated room types: Standard, Deluxe, Executive Suite, and Presidential Suite. Check-in is 2:00 PM; Check-out is 11:00 AM.',
+        about: 'Founded in 2015, GrandStay blends warm hospitality with modern digital convenience for both business and leisure guests.',
+        contact: 'Phone: +91 44 2233 4455\nEmail: support@grandstay.com\nAddress: 42 Marina Boulevard, Chennai, TN',
+        faq: 'Q: Can I cancel or change my booking?\nA: Yes, free changes and cancellations are allowed anytime at least 3 days before your arrival date.\nQ: Do you offer airport pickup?\nA: Yes, available upon request at booking.',
+        travel: 'Nearest Airport: Chennai International (18 km, ~35 mins by cab).\nShipping & Luggage: Express parcel holding and courier dispatch are available at the front desk.',
+        privacy: 'We protect your personal data and never share guest emails, phone numbers, or booking records with third-party marketers.'
+      },
+      currentUser: null
+    };
+
+    let db = JSON.parse(localStorage.getItem(DB_KEY)) || structuredClone(DEFAULT_DB);
+    function saveDB() { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+    function showToast(msg, type = 'success') {
+      const t = document.getElementById('toast'); t.textContent = msg;
+      t.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-white ${type === 'error' ? 'bg-rose-600' : 'bg-emerald-600'}`;
+      t.classList.remove('hidden'); setTimeout(() => t.classList.add('hidden'), 3200);
+    }
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    function daysUntil(dateStr) { const today = new Date(); today.setHours(0, 0, 0, 0); return Math.ceil((new Date(dateStr + 'T00:00:00') - today) / (1000 * 60 * 60 * 24)); }
+    function calcNights(inStr, outStr) { return Math.max(1, Math.round((new Date(outStr) - new Date(inStr)) / (1000 * 60 * 60 * 24))); }
+    function getAvailableRooms(roomId, checkIn, checkOut) {
+      const room = db.rooms.find(r => r.id === roomId); if (!room) return 0;
+      const booked = db.bookings.filter(b => b.roomId === roomId && b.status === 'Confirmed' && b.checkIn < checkOut && b.checkOut > checkIn).length;
+      return Math.max(0, room.totalQty - booked);
+    }
+    function resetDemoData() { if (!confirm('Reset all hotel data to defaults?')) return; db = structuredClone(DEFAULT_DB); saveDB(); updateAuthUI(); switchView('home'); showToast('Demo data reset.'); }
+    function switchView(view) {
+      document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`view-${view}`).classList.remove('hidden');
+      document.querySelectorAll('.nav-btn').forEach(b => { b.classList.toggle('bg-teal-50', b.dataset.view === view); b.classList.toggle('text-teal-700', b.dataset.view === view); });
+      if (view === 'home') { renderRooms(); renderReviews(); } if (view === 'info') renderStaticPages(); if (view === 'user') switchUserTab('bookings'); if (view === 'admin') switchAdminTab('rooms');
+    }
+    function updateAuthUI() {
+      const area = document.getElementById('auth-area'); const navUser = document.getElementById('nav-user'); const navAdmin = document.getElementById('nav-admin');
+      if (!db.currentUser) {
+        navUser.classList.add('hidden'); navAdmin.classList.add('hidden');
+        area.innerHTML = `<button onclick="openAuthModal('login')" class="px-3.5 py-2 text-sm font-medium text-teal-700 hover:bg-teal-50 rounded-lg">Login</button>
+          <button onclick="openAuthModal('register')" class="px-3.5 py-2 text-sm font-medium bg-teal-600 text-white hover:bg-teal-700 rounded-lg shadow-sm">Register</button>`;
+      } else {
+        navUser.classList.toggle('hidden', db.currentUser.role !== 'user'); navAdmin.classList.toggle('hidden', db.currentUser.role !== 'admin');
+        area.innerHTML = `<span class="hidden sm:inline text-xs font-medium text-slate-600">${db.currentUser.name}</span>
+          <button onclick="logout()" class="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg hover:bg-slate-100">Logout</button>`;
+      }
+    }
+    function openAuthModal(mode) { document.getElementById('auth-title').textContent = mode === 'login' ? 'Sign In' : 'Create Account'; document.getElementById('login-form').classList.toggle('hidden', mode !== 'login'); document.getElementById('register-form').classList.toggle('hidden', mode !== 'register'); openModal('auth-modal'); }
+    function quickFill(role) { document.getElementById('login-email').value = role === 'admin' ? 'admin@grandstay.com' : 'guest@grandstay.com'; document.getElementById('login-password').value = role === 'admin' ? 'admin123' : 'guest123'; }
+    function handleLogin(e) {
+      e.preventDefault(); const email = document.getElementById('login-email').value.trim(); const pass = document.getElementById('login-password').value;
+      const u = db.users.find(x => x.email === email && x.password === pass); if (!u) return showToast('Invalid credentials', 'error');
+      db.currentUser = u; saveDB(); closeModal('auth-modal'); updateAuthUI(); showToast(`Welcome, ${u.name}!`); switchView(u.role === 'admin' ? 'admin' : 'user');
+    }
+    function handleRegister(e) {
+      e.preventDefault(); const email = document.getElementById('reg-email').value.trim(); if (db.users.some(u => u.email === email)) return showToast('Email already exists', 'error');
+      const u = { id: 'u-' + Date.now(), name: document.getElementById('reg-name').value.trim(), email, phone: document.getElementById('reg-phone').value.trim(), password: document.getElementById('reg-password').value, role: 'user' };
+      db.users.push(u); db.currentUser = u; saveDB(); closeModal('auth-modal'); updateAuthUI(); showToast('Registered successfully!'); switchView('user');
+    }
+    function logout() { db.currentUser = null; saveDB(); updateAuthUI(); switchView('home'); showToast('Logged out.'); }
+    function handleSearchRooms(e) { e.preventDefault(); const inD = document.getElementById('search-in').value; const outD = document.getElementById('search-out').value; if (outD <= inD) return showToast('Check-out must be after check-in', 'error'); document.getElementById('availability-note').textContent = `Availability for ${inD} to ${outD}`; renderRooms(); }
+    function renderRooms() {
+      const inD = document.getElementById('search-in').value || futureDate(4); const outD = document.getElementById('search-out').value || futureDate(6); const guests = parseInt(document.getElementById('search-guests').value || '2', 10);
+      document.getElementById('rooms-grid').innerHTML = db.rooms.map(r => {
+        const avail = getAvailableRooms(r.id, inD, outD); const fits = r.maxGuests >= guests;
+        return `<div class="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col justify-between hover:shadow-md transition">
+          <div><div class="flex items-start justify-between gap-2"><div><h3 class="text-lg font-bold text-slate-900">${r.type}</h3><p class="text-xs text-slate-500 mt-0.5">Up to ${r.maxGuests} Guests &bull; ${avail} of ${r.totalQty} left</p></div>
+          <div class="text-right"><span class="text-xl font-bold text-teal-700">$${r.price}</span><span class="block text-[11px] text-slate-500">per night</span></div></div>
+          <p class="text-sm text-slate-600 mt-3">${r.desc}</p><p class="text-xs font-medium text-slate-500 mt-3 bg-slate-50 px-3 py-2 rounded-lg">${r.amenities}</p></div>
+          <button onclick="openBookModal('${r.id}')" ${avail === 0 || !fits ? 'disabled' : ''} class="mt-5 w-full py-2.5 rounded-lg text-sm font-semibold transition ${avail > 0 && fits ? 'bg-teal-600 hover:bg-teal-700 text-white' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}">${avail === 0 ? 'Sold Out for Selected Dates' : !fits ? `Max ${r.maxGuests} Guests` : 'Book Now'}</button></div>`;
+      }).join('');
+    }
+    function openBookModal(roomId) {
+      if (!db.currentUser) { showToast('Please login or register to book a room.', 'error'); return openAuthModal('login'); }
+      const r = db.rooms.find(x => x.id === roomId); document.getElementById('book-room-id').value = roomId;
+      document.getElementById('book-room-summary').textContent = `${r.type} — $${r.price}/night`;
+      document.getElementById('bk-in').value = document.getElementById('search-in').value; document.getElementById('bk-out').value = document.getElementById('search-out').value;
+      document.getElementById('bk-guests').value = document.getElementById('search-guests').value; calcBookingTotal(); openModal('book-modal');
+    }
+    function calcBookingTotal() { const r = db.rooms.find(x => x.id === document.getElementById('book-room-id').value); document.getElementById('bk-total').textContent = `$${calcNights(document.getElementById('bk-in').value, document.getElementById('bk-out').value) * r.price}`; }
+    function handleConfirmBooking(e) {
+      e.preventDefault(); const roomId = document.getElementById('book-room-id').value; const checkIn = document.getElementById('bk-in').value; const checkOut = document.getElementById('bk-out').value;
+      if (checkOut <= checkIn) return showToast('Invalid date range', 'error'); if (getAvailableRooms(roomId, checkIn, checkOut) <= 0) return showToast('No rooms available for those dates', 'error');
+      const r = db.rooms.find(x => x.id === roomId); const id = 'BK-' + Math.floor(1000 + Math.random() * 9000);
+      db.bookings.unshift({ id, userId: db.currentUser.id, roomId, checkIn, checkOut, guests: parseInt(document.getElementById('bk-guests').value, 10), total: calcNights(checkIn, checkOut) * r.price, status: 'Confirmed' });
+      saveDB(); closeModal('book-modal'); renderRooms(); showToast(`Confirmed (${id})! Confirmation email sent to ${db.currentUser.email}`); if (db.currentUser.role === 'user') switchView('user');
+    }
+    function renderReviews() { document.getElementById('reviews-list').innerHTML = db.reviews.map(rv => `<div class="bg-slate-50 p-4 rounded-xl border border-slate-100"><div class="flex justify-between items-center mb-1"><span class="font-semibold text-sm text-slate-800">${rv.name}</span><span class="text-xs font-bold text-amber-500">${'★'.repeat(rv.rating)}</span></div><p class="text-xs text-slate-600">${rv.text}</p></div>`).join(''); }
+    function openReviewModal() { openModal('review-modal'); }
+    function handleAddReview(e) { e.preventDefault(); db.reviews.unshift({ id: 'rv-' + Date.now(), name: document.getElementById('rev-name').value.trim(), rating: parseInt(document.getElementById('rev-rating').value, 10), text: document.getElementById('rev-text').value.trim() }); saveDB(); closeModal('review-modal'); e.target.reset(); renderReviews(); showToast('Thank you for your review!'); }
+    function renderStaticPages() { Object.keys(db.staticPages).forEach(k => { const el = document.getElementById(`static-${k}`); if (el) el.textContent = db.staticPages[k]; }); }
+    function switchUserTab(tab) {
+      document.querySelectorAll('.user-tab').forEach(el => el.classList.add('hidden')); document.getElementById(`utab-${tab}`).classList.remove('hidden');
+      document.querySelectorAll('.utab-btn').forEach(b => { b.classList.toggle('bg-teal-600', b.dataset.utab === tab); b.classList.toggle('text-white', b.dataset.utab === tab); });
+      if (tab === 'bookings') renderUserBookings(); if (tab === 'profile') { document.getElementById('prof-name').value = db.currentUser.name; document.getElementById('prof-email').value = db.currentUser.email; document.getElementById('prof-phone').value = db.currentUser.phone || ''; }
+    }
+    function renderUserBookings() {
+      const list = db.bookings.filter(b => b.userId === db.currentUser.id);
+      document.getElementById('user-bookings-body').innerHTML = list.map(b => {
+        const r = db.rooms.find(x => x.id === b.roomId); const canModify = b.status === 'Confirmed' && daysUntil(b.checkIn) >= 3;
+        return `<tr><td class="px-4 py-3 font-semibold">${b.id}</td><td class="px-4 py-3">${r ? r.type : 'Room'}</td><td class="px-4 py-3">${b.checkIn}</td><td class="px-4 py-3">${b.checkOut}</td><td class="px-4 py-3">${b.guests}</td><td class="px-4 py-3 font-semibold">$${b.total}</td>
+        <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-xs font-semibold ${b.status === 'Confirmed' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${b.status}</span></td>
+        <td class="px-4 py-3 text-right space-x-2">${canModify ? `<button onclick="openEditBooking('${b.id}')" class="text-xs font-semibold text-teal-700 hover:underline">Change</button><button onclick="cancelBooking('${b.id}', false)" class="text-xs font-semibold text-rose-600 hover:underline">Cancel</button>` : `<span class="text-[11px] text-slate-400">${b.status === 'Cancelled' ? 'Cancelled' : 'Locked (<3 days)'}</span>`}</td></tr>`;
+      }).join('') || `<tr><td colspan="8" class="px-4 py-6 text-center text-slate-500">No bookings yet.</td></tr>`;
+    }
+    function handleUpdateProfile(e) { e.preventDefault(); const idx = db.users.findIndex(u => u.id === db.currentUser.id); db.users[idx].name = document.getElementById('prof-name').value.trim(); db.users[idx].phone = document.getElementById('prof-phone').value.trim(); db.currentUser = db.users[idx]; saveDB(); updateAuthUI(); showToast('Profile updated.'); }
+    function openEditBooking(id) { const b = db.bookings.find(x => x.id === id); if (!b) return; document.getElementById('eb-id').value = b.id; document.getElementById('eb-in').value = b.checkIn; document.getElementById('eb-out').value = b.checkOut; document.getElementById('eb-guests').value = b.guests; openModal('edit-booking-modal'); }
+    function handleSaveBookingEdit(e) {
+      e.preventDefault(); const b = db.bookings.find(x => x.id === document.getElementById('eb-id').value); const inD = document.getElementById('eb-in').value; const outD = document.getElementById('eb-out').value;
+      if (outD <= inD) return showToast('Invalid date range', 'error'); const r = db.rooms.find(x => x.id === b.roomId);
+      b.checkIn = inD; b.checkOut = outD; b.guests = parseInt(document.getElementById('eb-guests').value, 10); b.total = calcNights(inD, outD) * r.price;
+      saveDB(); closeModal('edit-booking-modal'); if (db.currentUser.role === 'admin') renderAdminBookings(); else renderUserBookings(); showToast('Booking updated!');
+    }
+    function cancelBooking(id, isAdmin) {
+      const b = db.bookings.find(x => x.id === id); if (!b) return; if (!isAdmin && daysUntil(b.checkIn) < 3) return showToast('Cannot cancel within 3 days of arrival.', 'error');
+      if (!confirm(`Cancel booking ${id}?`)) return; b.status = 'Cancelled'; saveDB(); if (isAdmin) renderAdminBookings(); else renderUserBookings(); showToast(`Booking ${id} cancelled.`);
+    }
+    function switchAdminTab(tab) {
+      document.querySelectorAll('.admin-tab').forEach(el => el.classList.add('hidden')); document.getElementById(`atab-${tab}`).classList.remove('hidden');
+      document.querySelectorAll('.atab-btn').forEach(b => { b.classList.toggle('bg-teal-600', b.dataset.atab === tab); b.classList.toggle('text-white', b.dataset.atab === tab); });
+      if (tab === 'rooms') renderAdminRooms(); if (tab === 'bookings') renderAdminBookings(); if (tab === 'pages') loadAdminStaticPages();
+    }
+    function renderAdminRooms() {
+      document.getElementById('admin-rooms-list').innerHTML = db.rooms.map(r => `
+        <div class="border border-slate-200 rounded-xl p-4 space-y-3"><div class="font-bold text-slate-900">${r.type}</div>
+          <div class="grid grid-cols-2 gap-3"><div><label class="block text-[11px] font-semibold text-slate-500 mb-1">Price / Night ($)</label><input id="rp-${r.id}" type="number" min="10" value="${r.price}" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-sm"></div>
+          <div><label class="block text-[11px] font-semibold text-slate-500 mb-1">Total Quantity</label><input id="rq-${r.id}" type="number" min="1" value="${r.totalQty}" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-sm"></div></div>
+          <button onclick="updateRoomConfig('${r.id}')" class="px-4 py-1.5 bg-teal-600 text-white text-xs font-semibold rounded-lg hover:bg-teal-700">Save Room</button></div>`).join('');
+    }
+    function updateRoomConfig(id) { const r = db.rooms.find(x => x.id === id); r.price = parseFloat(document.getElementById(`rp-${id}`).value); r.totalQty = parseInt(document.getElementById(`rq-${id}`).value, 10); saveDB(); showToast(`${r.type} updated.`); }
+    function renderAdminBookings() {
+      document.getElementById('admin-bookings-body').innerHTML = db.bookings.map(b => {
+        const u = db.users.find(x => x.id === b.userId); const r = db.rooms.find(x => x.id === b.roomId);
+        return `<tr><td class="px-4 py-3 font-semibold">${b.id}</td><td class="px-4 py-3">${u ? u.name : 'Guest'}</td><td class="px-4 py-3">${r ? r.type : 'Room'}</td><td class="px-4 py-3 text-xs">${b.checkIn} → ${b.checkOut}</td>
+        <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-xs font-semibold ${b.status === 'Confirmed' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${b.status}</span></td>
+        <td class="px-4 py-3 text-right space-x-2"><button onclick="openEditBooking('${b.id}')" class="text-xs font-semibold text-teal-700 hover:underline">Edit</button>${b.status === 'Confirmed' ? `<button onclick="cancelBooking('${b.id}', true)" class="text-xs font-semibold text-rose-600 hover:underline">Cancel</button>` : ''}</td></tr>`;
+      }).join('');
+    }
+    function loadAdminStaticPages() { Object.keys(db.staticPages).forEach(k => { const el = document.getElementById(`edit-${k}`); if (el) el.value = db.staticPages[k]; }); }
+    function handleSaveStaticPages(e) { e.preventDefault(); Object.keys(db.staticPages).forEach(k => { const el = document.getElementById(`edit-${k}`); if (el) db.staticPages[k] = el.value.trim(); }); saveDB(); showToast('All static pages updated!'); }
+
+    document.getElementById('search-in').value = futureDate(4); document.getElementById('search-out').value = futureDate(6);
+    updateAuthUI(); renderRooms(); renderReviews();
+  </script>
+</body>
+</html>

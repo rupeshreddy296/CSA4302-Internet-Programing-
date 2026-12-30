@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SweetCrust — Online Cake Ordering System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .modal-backdrop { background-color: rgba(15, 23, 42, 0.55); backdrop-filter: blur(2px); }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body class="bg-rose-50/40 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-white"></div>
+
+  <!-- Navbar -->
+  <nav class="bg-white border-b border-rose-100 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <button onclick="switchView('shop')" class="flex items-center gap-2.5 text-left">
+        <div class="w-9 h-9 rounded-lg bg-rose-500 text-white flex items-center justify-center font-bold text-lg">🎂</div>
+        <div>
+          <span class="font-bold text-slate-900 tracking-tight block leading-tight">SweetCrust</span>
+          <span class="text-[11px] text-rose-500 font-medium block">Buy a Cake Portal</span>
+        </div>
+      </button>
+
+      <div class="hidden md:flex items-center gap-1">
+        <button onclick="switchView('shop')" data-view="shop" class="nav-btn px-3 py-2 rounded-md text-sm font-medium hover:bg-rose-50">Browse Cakes</button>
+        <button onclick="switchView('cart')" data-view="cart" class="nav-btn px-3 py-2 rounded-md text-sm font-medium hover:bg-rose-50">
+          Cart <span id="cart-badge" class="ml-1 bg-rose-500 text-white text-[11px] px-1.5 py-0.5 rounded-full">0</span>
+        </button>
+        <button onclick="switchView('user')" data-view="user" id="nav-user" class="nav-btn hidden px-3 py-2 rounded-md text-sm font-medium hover:bg-rose-50">My Orders & Address</button>
+        <button onclick="switchView('admin')" data-view="admin" id="nav-admin" class="nav-btn hidden px-3 py-2 rounded-md text-sm font-medium hover:bg-rose-50">Admin Panel</button>
+      </div>
+
+      <div class="flex items-center gap-2" id="auth-area"></div>
+    </div>
+  </nav>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    <!-- ==================== SHOP / BROWSE CAKES ==================== -->
+    <section id="view-shop" class="view-section fade-in">
+      <div class="bg-gradient-to-r from-rose-500 to-pink-600 rounded-2xl p-6 sm:p-8 text-white mb-6 shadow-sm">
+        <h1 class="text-2xl sm:text-3xl font-bold mb-1">Fresh Handcrafted Cakes, Delivered Nearby</h1>
+        <p class="text-rose-100 text-sm mb-5">Supporting local and rural home-bakers to showcase and sell their cakes worldwide.</p>
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input id="srch-cake" type="text" oninput="renderCakes()" placeholder="Search cake by name, flavor, or baker..."
+            class="flex-1 px-4 py-2.5 rounded-lg text-slate-800 text-sm focus:outline-none shadow-sm">
+          <select id="flt-cat" onchange="updateSubCategories(); renderCakes()" class="px-3 py-2.5 rounded-lg text-slate-800 bg-white text-sm shadow-sm">
+            <option value="">All Categories</option>
+            <option value="Birthday">Birthday</option>
+            <option value="Wedding">Wedding</option>
+            <option value="Anniversary">Anniversary</option>
+            <option value="Artisan Local">Artisan Local</option>
+          </select>
+          <select id="flt-sub" onchange="renderCakes()" class="px-3 py-2.5 rounded-lg text-slate-800 bg-white text-sm shadow-sm">
+            <option value="">All Sub-categories</option>
+            <option value="Chocolate">Chocolate</option>
+            <option value="Fruit">Fruit</option>
+            <option value="Red Velvet">Red Velvet</option>
+            <option value="Traditional">Traditional</option>
+            <option value="Eggless">Eggless</option>
+          </select>
+          <select id="flt-price" onchange="renderCakes()" class="px-3 py-2.5 rounded-lg text-slate-800 bg-white text-sm shadow-sm">
+            <option value="">Any Price</option>
+            <option value="0-500">Under ₹500</option>
+            <option value="500-1000">₹500 – ₹1000</option>
+            <option value="1000-5000">Above ₹1000</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-bold text-slate-900">Available Cakes</h2>
+        <span id="cake-count" class="text-xs font-medium text-slate-500 bg-white border border-slate-200 px-2.5 py-1 rounded-full">0 cakes</span>
+      </div>
+
+      <div id="cake-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+    </section>
+
+    <!-- ==================== CART & CHECKOUT ==================== -->
+    <section id="view-cart" class="view-section hidden fade-in">
+      <h2 class="text-2xl font-bold text-slate-900 mb-6">Your Shopping Cart</h2>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div id="cart-items" class="lg:col-span-2 space-y-4"></div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 h-fit shadow-sm space-y-4">
+          <h3 class="font-bold text-slate-900 text-lg">Order Summary</h3>
+          <div class="flex justify-between text-sm"><span>Subtotal</span><span id="cart-subtotal" class="font-semibold">₹0</span></div>
+          <div class="flex justify-between text-sm"><span>Delivery Fee</span><span class="font-semibold text-emerald-600">Free</span></div>
+          <div class="border-t pt-3 flex justify-between text-base font-bold"><span>Total</span><span id="cart-total">₹0</span></div>
+
+          <div class="pt-2 border-t space-y-2">
+            <label class="block text-xs font-semibold text-slate-600">Shipping Address</label>
+            <div id="checkout-address-box" class="text-xs bg-slate-50 p-3 rounded-lg border border-slate-200 text-slate-600">
+              Please login to select a shipping address.
+            </div>
+            <button onclick="openAddressModal()" class="text-xs font-semibold text-rose-600 hover:underline">+ Add / Update Shipping Address</button>
+          </div>
+
+          <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-2">
+            <span class="text-xs font-semibold text-slate-700 block">Payment Gateway (Simulated)</span>
+            <input id="pay-method" type="text" value="UPI / Card (•••• 4242)" class="w-full px-3 py-1.5 bg-white border rounded text-xs">
+          </div>
+
+          <button onclick="handlePlaceOrder()" class="w-full py-2.5 bg-rose-500 hover:bg-rose-600 text-white font-semibold text-sm rounded-lg shadow-sm">
+            Place Order
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== USER DASHBOARD (ORDERS & ADDRESS) ==================== -->
+    <section id="view-user" class="view-section hidden fade-in space-y-6">
+      <div class="flex flex-wrap justify-between items-center gap-4">
+        <div>
+          <h2 class="text-2xl font-bold text-slate-900">My Dashboard</h2>
+          <p class="text-sm text-slate-500">Track your cake orders, shipping status, and saved delivery addresses.</p>
+        </div>
+        <button onclick="openAddressModal()" class="px-4 py-2 bg-rose-500 text-white text-xs font-semibold rounded-lg hover:bg-rose-600">
+          Add / Update Shipping Address
+        </button>
+      </div>
+
+      <!-- Saved Shipping Address -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <h3 class="font-bold text-slate-800 text-sm mb-2">Saved Shipping Address</h3>
+        <div id="user-address-display" class="text-sm text-slate-600"></div>
+      </div>
+
+      <!-- Orders List -->
+      <div class="space-y-4">
+        <h3 class="font-bold text-slate-900">My Orders & Shipping Status</h3>
+        <div id="user-orders-list" class="space-y-4"></div>
+      </div>
+    </section>
+
+    <!-- ==================== ADMIN PANEL ==================== -->
+    <section id="view-admin" class="view-section hidden fade-in space-y-6">
+      <div class="flex flex-wrap justify-between items-center gap-4">
+        <div>
+          <h2 class="text-2xl font-bold text-slate-900">Admin Panel</h2>
+          <p class="text-sm text-slate-500">Manage cake inventory, orders, shipping status, and users.</p>
+        </div>
+        <div class="flex gap-1.5 bg-white p-1 rounded-xl border border-slate-200">
+          <button onclick="switchAdminTab('cakes')" data-atab="cakes" class="atab-btn px-3 py-1.5 rounded-lg text-sm font-medium">Cake Inventory</button>
+          <button onclick="switchAdminTab('orders')" data-atab="orders" class="atab-btn px-3 py-1.5 rounded-lg text-sm font-medium">Orders & Shipping</button>
+          <button onclick="switchAdminTab('users')" data-atab="users" class="atab-btn px-3 py-1.5 rounded-lg text-sm font-medium">Users</button>
+        </div>
+      </div>
+
+      <!-- Admin: Cake Inventory -->
+      <div id="atab-cakes" class="admin-tab space-y-5">
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <h3 class="font-bold text-slate-800 mb-3">Add New Cake</h3>
+          <form onsubmit="handleAddCake(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input id="nc-name" required type="text" placeholder="Cake Name" class="px-3 py-2 border rounded-lg text-sm">
+            <select id="nc-cat" class="px-3 py-2 border rounded-lg text-sm">
+              <option value="Birthday">Birthday</option>
+              <option value="Wedding">Wedding</option>
+              <option value="Anniversary">Anniversary</option>
+              <option value="Artisan Local">Artisan Local</option>
+            </select>
+            <select id="nc-sub" class="px-3 py-2 border rounded-lg text-sm">
+              <option value="Chocolate">Chocolate</option>
+              <option value="Fruit">Fruit</option>
+              <option value="Red Velvet">Red Velvet</option>
+              <option value="Traditional">Traditional</option>
+              <option value="Eggless">Eggless</option>
+            </select>
+            <input id="nc-price" required type="number" min="100" placeholder="Price (₹)" class="px-3 py-2 border rounded-lg text-sm">
+            <input id="nc-baker" required type="text" placeholder="Baker / Village Shop" class="px-3 py-2 border rounded-lg text-sm">
+            <input id="nc-emoji" type="text" value="🍰" placeholder="Icon/Emoji" class="px-3 py-2 border rounded-lg text-sm">
+            <textarea id="nc-desc" required rows="2" placeholder="Detailed cake description..." class="sm:col-span-2 px-3 py-2 border rounded-lg text-sm"></textarea>
+            <button type="submit" class="bg-rose-500 text-white text-sm font-semibold rounded-lg py-2 hover:bg-rose-600 self-end">Add Cake</button>
+          </form>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-600">
+              <tr><th class="px-4 py-3">Cake</th><th class="px-4 py-3">Category / Sub</th><th class="px-4 py-3">Price</th><th class="px-4 py-3 text-right">Action</th></tr>
+            </thead>
+            <tbody id="admin-cakes-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Admin: Orders -->
+      <div id="atab-orders" class="admin-tab hidden bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+        <div class="p-4 border-b font-semibold text-slate-800">Manage Orders & Shipping Status</div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-600">
+              <tr><th class="px-4 py-3">Order ID</th><th class="px-4 py-3">Customer</th><th class="px-4 py-3">Total</th><th class="px-4 py-3">Shipping Address</th><th class="px-4 py-3">Update Status</th></tr>
+            </thead>
+            <tbody id="admin-orders-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Admin: Users -->
+      <div id="atab-users" class="admin-tab hidden bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+        <div class="p-4 border-b font-semibold text-slate-800">Registered Users</div>
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-50 text-xs uppercase text-slate-600">
+            <tr><th class="px-4 py-3">Name</th><th class="px-4 py-3">Email</th><th class="px-4 py-3">Role</th></tr>
+          </thead>
+          <tbody id="admin-users-body" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bg-white border-t border-rose-100 py-5 text-center text-xs text-slate-500">
+    SweetCrust — Online Cake Ordering System &bull;
+    <button onclick="resetDemo()" class="text-rose-600 hover:underline font-medium">Reset Demo Data</button>
+  </footer>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Auth Modal -->
+  <div id="auth-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 fade-in">
+      <div class="flex justify-between items-center mb-4">
+        <h3 id="auth-title" class="text-xl font-bold">Login</h3>
+        <button onclick="closeModal('auth-modal')" class="text-slate-400 text-xl">&times;</button>
+      </div>
+      <form id="login-form" onsubmit="handleLogin(event)" class="space-y-3">
+        <input id="l-email" required type="email" placeholder="Email" class="w-full px-3.5 py-2 border rounded-lg text-sm">
+        <input id="l-pass" required type="password" placeholder="Password" class="w-full px-3.5 py-2 border rounded-lg text-sm">
+        <button type="submit" class="w-full py-2.5 bg-rose-500 text-white font-semibold text-sm rounded-lg hover:bg-rose-600">Sign In</button>
+        <div class="flex gap-2 pt-2 border-t">
+          <button type="button" onclick="quickFill('user')" class="flex-1 py-1.5 text-xs bg-slate-100 rounded-lg">Fill Student</button>
+          <button type="button" onclick="quickFill('admin')" class="flex-1 py-1.5 text-xs bg-rose-50 text-rose-700 rounded-lg">Fill Admin</button>
+        </div>
+      </form>
+      <form id="register-form" onsubmit="handleRegister(event)" class="hidden space-y-3">
+        <input id="r-name" required type="text" placeholder="Full Name" class="w-full px-3.5 py-2 border rounded-lg text-sm">
+        <input id="r-email" required type="email" placeholder="Email" class="w-full px-3.5 py-2 border rounded-lg text-sm">
+        <input id="r-pass" required type="password" placeholder="Password" class="w-full px-3.5 py-2 border rounded-lg text-sm">
+        <button type="submit" class="w-full py-2.5 bg-rose-500 text-white font-semibold text-sm rounded-lg hover:bg-rose-600">Register</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Cake Details & Customize Modal -->
+  <div id="detail-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 fade-in">
+      <div class="flex justify-between items-start mb-3">
+        <div class="flex items-center gap-3">
+          <div id="det-emoji" class="text-4xl bg-rose-50 w-14 h-14 rounded-xl flex items-center justify-center"></div>
+          <div>
+            <span id="det-tags" class="text-[11px] font-semibold text-rose-600 uppercase"></span>
+            <h3 id="det-name" class="text-xl font-bold text-slate-900"></h3>
+            <p id="det-baker" class="text-xs text-slate-500"></p>
+          </div>
+        </div>
+        <button onclick="closeModal('detail-modal')" class="text-slate-400 text-xl">&times;</button>
+      </div>
+      <p id="det-desc" class="text-sm text-slate-600 leading-relaxed mb-4"></p>
+      <form onsubmit="handleAddToCart(event)" class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Size / Weight</label>
+            <select id="det-size" onchange="updateDetailPrice()" class="w-full px-3 py-2 border rounded-lg text-sm">
+              <option value="1">0.5 kg (Standard)</option>
+              <option value="1.8">1 kg</option>
+              <option value="3.2">2 kg (Party Size)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Price</label>
+            <div id="det-price" class="px-3 py-2 bg-slate-50 border rounded-lg text-sm font-bold text-slate-900">₹0</div>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Message on Cake (Optional)</label>
+          <input id="det-msg" type="text" placeholder="e.g. Happy Birthday!" class="w-full px-3 py-2 border rounded-lg text-sm">
+        </div>
+        <button type="submit" class="w-full py-2.5 bg-rose-500 hover:bg-rose-600 text-white font-semibold text-sm rounded-lg">Add to Cart</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add / Update Shipping Address Modal -->
+  <div id="address-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 fade-in">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="text-lg font-bold">Shipping Address</h3>
+        <button onclick="closeModal('address-modal')" class="text-slate-400 text-xl">&times;</button>
+      </div>
+      <form onsubmit="handleSaveAddress(event)" class="space-y-3">
+        <input id="addr-street" required type="text" placeholder="House No / Street / Landmark" class="w-full px-3 py-2 border rounded-lg text-sm">
+        <div class="grid grid-cols-2 gap-3">
+          <input id="addr-city" required type="text" placeholder="City / Town" class="px-3 py-2 border rounded-lg text-sm">
+          <input id="addr-pin" required type="text" placeholder="PIN Code" class="px-3 py-2 border rounded-lg text-sm">
+        </div>
+        <input id="addr-phone" required type="text" placeholder="Contact Phone Number" class="w-full px-3 py-2 border rounded-lg text-sm">
+        <button type="submit" class="w-full py-2.5 bg-rose-500 text-white font-semibold text-sm rounded-lg hover:bg-rose-600">Save Address</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const DB_KEY = 'sweetcrust_cake_db_v1';
+    const STATUS_STEPS = ['Order Placed', 'Baking', 'Out for Delivery', 'Delivered'];
+
+    const DEFAULT_DB = {
+      users: [
+        { id: 'u-admin', name: 'Bakery Admin', email: 'admin@sweetcrust.com', password: 'admin123', role: 'admin', address: null },
+        { id: 'u-1', name: 'K. Rupesh Reddy', email: 'student@sweetcrust.com', password: 'pass123', role: 'user',
+          address: { street: '14 Gandhi Nagar, Near Bus Stand', city: 'Chennai', pin: '600124', phone: '+91 98765 43210' } }
+      ],
+      cakes: [
+        { id: 'c-1', name: 'Belgian Chocolate Truffle', cat: 'Birthday', sub: 'Chocolate', price: 650, baker: 'Velvet Oven Studio', emoji: '🍫', desc: 'Rich dark Belgian chocolate ganache layered between moist cocoa sponge.' },
+        { id: 'c-2', name: 'Classic Red Velvet', cat: 'Anniversary', sub: 'Red Velvet', price: 850, baker: 'Rosewood Home Bakers', emoji: '❤️', desc: 'Silky cream cheese frosting with soft crimson cocoa crumb.' },
+        { id: 'c-3', name: 'Fresh Mango Delight', cat: 'Birthday', sub: 'Fruit', price: 480, baker: 'Rural Fresh Collective', emoji: '🥭', desc: 'Seasonal Alphonso mango puree folded into light whipped cream.' },
+        { id: 'c-4', name: 'Royal 3-Tier Vanilla', cat: 'Wedding', sub: 'Eggless', price: 2400, baker: 'Grand Crust Bakery', emoji: '🎂', desc: '100% eggless vanilla bean sponge finished with floral buttercream.' },
+        { id: 'c-5', name: 'Honey Millet Plum Cake', cat: 'Artisan Local', sub: 'Traditional', price: 420, baker: 'GreenHills Rural Co-op', emoji: '🍯', desc: 'Wholesome millet cake sweetened with wild forest honey and roasted nuts.' }
+      ],
+      cart: [],
+      orders: [
+        {
+          id: 'CK-5012', userId: 'u-1', date: '2026-12-30', total: 650, status: 'Baking',
+          address: '14 Gandhi Nagar, Near Bus Stand, Chennai - 600124',
+          items: [{ name: 'Belgian Chocolate Truffle', size: '0.5 kg', msg: 'Happy Birthday!', price: 650 }]
+        }
+      ],
+      currentUser: null
+    };
+
+    let db = JSON.parse(localStorage.getItem(DB_KEY)) || structuredClone(DEFAULT_DB);
+    let activeCake = null;
+    function saveDB() { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+
+    function toast(msg, err = false) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-white ${err ? 'bg-rose-600' : 'bg-emerald-600'}`;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 3000);
+    }
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    function resetDemo() {
+      if (!confirm('Reset all data to defaults?')) return;
+      db = structuredClone(DEFAULT_DB); saveDB(); updateAuthUI(); switchView('shop'); toast('Demo data reset.');
+    }
+
+    function switchView(v) {
+      document.querySelectorAll('.view-section').forEach(s => s.classList.add('hidden'));
+      document.getElementById(`view-${v}`).classList.remove('hidden');
+      if (v === 'shop') renderCakes();
+      if (v === 'cart') renderCart();
+      if (v === 'user') renderUserDashboard();
+      if (v === 'admin') switchAdminTab('cakes');
+    }
+
+    function updateAuthUI() {
+      document.getElementById('cart-badge').textContent = db.cart.length;
+      document.getElementById('nav-user').classList.toggle('hidden', db.currentUser?.role !== 'user');
+      document.getElementById('nav-admin').classList.toggle('hidden', db.currentUser?.role !== 'admin');
+      document.getElementById('auth-area').innerHTML = db.currentUser
+        ? `<span class="hidden sm:inline text-xs font-medium text-slate-600">${db.currentUser.name}</span>
+           <button onclick="logout()" class="px-3 py-1.5 text-xs font-semibold border rounded-lg hover:bg-slate-100">Logout</button>`
+        : `<button onclick="openAuthModal('login')" class="px-3 py-1.5 text-sm font-medium text-rose-600 hover:bg-rose-50 rounded-lg">Login</button>
+           <button onclick="openAuthModal('register')" class="px-3 py-1.5 text-sm font-medium bg-rose-500 text-white rounded-lg hover:bg-rose-600">Register</button>`;
+    }
+
+    function openAuthModal(mode) {
+      document.getElementById('auth-title').textContent = mode === 'login' ? 'Sign In' : 'Create Account';
+      document.getElementById('login-form').classList.toggle('hidden', mode !== 'login');
+      document.getElementById('register-form').classList.toggle('hidden', mode !== 'register');
+      openModal('auth-modal');
+    }
+    function quickFill(role) {
+      document.getElementById('l-email').value = role === 'admin' ? 'admin@sweetcrust.com' : 'student@sweetcrust.com';
+      document.getElementById('l-pass').value = role === 'admin' ? 'admin123' : 'pass123';
+    }
+    function handleLogin(e) {
+      e.preventDefault();
+      const u = db.users.find(x => x.email === document.getElementById('l-email').value.trim() && x.password === document.getElementById('l-pass').value);
+      if (!u) return toast('Invalid email or password', true);
+      db.currentUser = u; saveDB(); closeModal('auth-modal'); updateAuthUI();
+      toast(`Welcome, ${u.name}!`); switchView(u.role === 'admin' ? 'admin' : 'shop');
+    }
+    function handleRegister(e) {
+      e.preventDefault();
+      const email = document.getElementById('r-email').value.trim();
+      if (db.users.some(u => u.email === email)) return toast('Email already registered', true);
+      const u = { id: 'u-' + Date.now(), name: document.getElementById('r-name').value.trim(), email, password: document.getElementById('r-pass').value, role: 'user', address: null };
+      db.users.push(u); db.currentUser = u; saveDB(); closeModal('auth-modal'); updateAuthUI(); toast('Registered successfully!');
+    }
+    function logout() { db.currentUser = null; saveDB(); updateAuthUI(); switchView('shop'); toast('Logged out.'); }
+
+    // ---- Browse, Search & Filter ----
+    function updateSubCategories() { /* Keeps all sub-categories accessible for flexible filtering */ }
+    function renderCakes() {
+      const q = (document.getElementById('srch-cake').value || '').toLowerCase();
+      const cat = document.getElementById('flt-cat').value;
+      const sub = document.getElementById('flt-sub').value;
+      const price = document.getElementById('flt-price').value;
+
+      const list = db.cakes.filter(c => {
+        const matchQ = c.name.toLowerCase().includes(q) || c.baker.toLowerCase().includes(q) || c.sub.toLowerCase().includes(q);
+        const matchCat = !cat || c.cat === cat;
+        const matchSub = !sub || c.sub === sub;
+        let matchPrice = true;
+        if (price) {
+          const [min, max] = price.split('-').map(Number);
+          matchPrice = c.price >= min && c.price <= max;
+        }
+        return matchQ && matchCat && matchSub && matchPrice;
+      });
+
+      document.getElementById('cake-count').textContent = `${list.length} cake${list.length === 1 ? '' : 's'}`;
+      document.getElementById('cake-grid').innerHTML = list.map(c => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between hover:shadow-md transition">
+          <div>
+            <div class="h-32 bg-rose-50 rounded-xl flex items-center justify-center text-6xl mb-4">${c.emoji}</div>
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-[11px] font-semibold bg-rose-100 text-rose-700 px-2 py-0.5 rounded">${c.cat} • ${c.sub}</span>
+              <span class="text-base font-bold text-slate-900">₹${c.price}</span>
+            </div>
+            <h3 class="font-bold text-slate-900 text-base">${c.name}</h3>
+            <p class="text-xs text-slate-500 mt-0.5">by ${c.baker}</p>
+          </div>
+          <button onclick="openCakeDetail('${c.id}')" class="mt-4 w-full py-2 bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold rounded-lg">
+            View Details & Order
+          </button>
+        </div>`).join('') || `<p class="col-span-full text-center text-slate-500 py-10">No cakes match your filters.</p>`;
+    }
+
+    function openCakeDetail(id) {
+      activeCake = db.cakes.find(x => x.id === id);
+      if (!activeCake) return;
+      document.getElementById('det-emoji').textContent = activeCake.emoji;
+      document.getElementById('det-tags').textContent = `${activeCake.cat} • ${activeCake.sub}`;
+      document.getElementById('det-name').textContent = activeCake.name;
+      document.getElementById('det-baker').textContent = `Baked by ${activeCake.baker}`;
+      document.getElementById('det-desc').textContent = activeCake.desc;
+      document.getElementById('det-size').value = '1';
+      document.getElementById('det-msg').value = '';
+      updateDetailPrice();
+      openModal('detail-modal');
+    }
+    function updateDetailPrice() {
+      const mult = parseFloat(document.getElementById('det-size').value);
+      document.getElementById('det-price').textContent = `₹${Math.round(activeCake.price * mult)}`;
+    }
+    function handleAddToCart(e) {
+      e.preventDefault();
+      const mult = parseFloat(document.getElementById('det-size').value);
+      const sizeLabel = document.getElementById('det-size').selectedOptions[0].text;
+      db.cart.push({
+        cartId: 'ci-' + Date.now(), name: activeCake.name, emoji: activeCake.emoji,
+        size: sizeLabel, msg: document.getElementById('det-msg').value.trim(),
+        price: Math.round(activeCake.price * mult)
+      });
+      saveDB(); updateAuthUI(); closeModal('detail-modal'); toast(`${activeCake.name} added to cart!`);
+    }
+
+    // ---- Cart, Address & Checkout ----
+    function formatAddress(addr) {
+      return addr ? `${addr.street}, ${addr.city} - ${addr.pin} (Ph: ${addr.phone})` : 'No shipping address saved yet.';
+    }
+    function renderCart() {
+      const total = db.cart.reduce((s, i) => s + i.price, 0);
+      document.getElementById('cart-subtotal').textContent = `₹${total}`;
+      document.getElementById('cart-total').textContent = `₹${total}`;
+      document.getElementById('checkout-address-box').textContent = db.currentUser ? formatAddress(db.currentUser.address) : 'Please login to add a shipping address.';
+      document.getElementById('cart-items').innerHTML = db.cart.map(i => `
+        <div class="bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <div class="text-3xl bg-rose-50 w-12 h-12 rounded-lg flex items-center justify-center">${i.emoji}</div>
+            <div>
+              <h4 class="font-bold text-sm text-slate-900">${i.name}</h4>
+              <p class="text-xs text-slate-500">${i.size} ${i.msg ? `• "${i.msg}"` : ''}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-4">
+            <span class="font-bold text-sm">₹${i.price}</span>
+            <button onclick="removeCartItem('${i.cartId}')" class="text-xs text-rose-600 font-semibold hover:underline">Remove</button>
+          </div>
+        </div>`).join('') || `<div class="bg-white rounded-xl border p-8 text-center text-sm text-slate-500">Your cart is empty. <button onclick="switchView('shop')" class="text-rose-600 font-semibold hover:underline">Browse cakes</button></div>`;
+    }
+    function removeCartItem(cid) { db.cart = db.cart.filter(i => i.cartId !== cid); saveDB(); updateAuthUI(); renderCart(); }
+
+    function openAddressModal() {
+      if (!db.currentUser) { toast('Please login first.', true); return openAuthModal('login'); }
+      const a = db.currentUser.address;
+      document.getElementById('addr-street').value = a ? a.street : '';
+      document.getElementById('addr-city').value = a ? a.city : '';
+      document.getElementById('addr-pin').value = a ? a.pin : '';
+      document.getElementById('addr-phone').value = a ? a.phone : '';
+      openModal('address-modal');
+    }
+    function handleSaveAddress(e) {
+      e.preventDefault();
+      const addr = {
+        street: document.getElementById('addr-street').value.trim(),
+        city: document.getElementById('addr-city').value.trim(),
+        pin: document.getElementById('addr-pin').value.trim(),
+        phone: document.getElementById('addr-phone').value.trim()
+      };
+      const idx = db.users.findIndex(u => u.id === db.currentUser.id);
+      db.users[idx].address = addr; db.currentUser = db.users[idx];
+      saveDB(); closeModal('address-modal'); toast('Shipping address saved!');
+      renderCart(); renderUserDashboard();
+    }
+
+    function handlePlaceOrder() {
+      if (!db.currentUser) { toast('Please login to place an order.', true); return openAuthModal('login'); }
+      if (!db.cart.length) return toast('Your cart is empty.', true);
+      if (!db.currentUser.address) { toast('Please add a shipping address first.', true); return openAddressModal(); }
+      const total = db.cart.reduce((s, i) => s + i.price, 0);
+      const id = 'CK-' + Math.floor(1000 + Math.random() * 9000);
+      db.orders.unshift({
+        id, userId: db.currentUser.id, date: new Date().toISOString().split('T')[0],
+        total, status: 'Order Placed', address: formatAddress(db.currentUser.address),
+        items: [...db.cart]
+      });
+      db.cart = []; saveDB(); updateAuthUI();
+      toast(`Order ${id} placed! Confirmation email sent.`);
+      switchView('user');
+    }
+
+    // ---- User Orders & Tracking ----
+    function renderUserDashboard() {
+      if (!db.currentUser) return;
+      document.getElementById('user-address-display').textContent = formatAddress(db.currentUser.address);
+      const orders = db.orders.filter(o => o.userId === db.currentUser.id);
+      document.getElementById('user-orders-list').innerHTML = orders.map(o => {
+        const stepIdx = STATUS_STEPS.indexOf(o.status);
+        return `
+          <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+              <div><strong class="text-slate-900">${o.id}</strong> <span class="text-xs text-slate-500 ml-2">${o.date}</span></div>
+              <span class="text-xs font-semibold bg-rose-100 text-rose-700 px-2.5 py-0.5 rounded-full">${o.status}</span>
+            </div>
+            <p class="text-xs text-slate-600">${o.items.map(i => `${i.name} (${i.size})`).join(', ')} &bull; <strong>₹${o.total}</strong></p>
+            <p class="text-[11px] text-slate-500">Ship to: ${o.address}</p>
+            <div class="grid grid-cols-4 gap-2 pt-2">
+              ${STATUS_STEPS.map((st, idx) => `
+                <div class="text-center">
+                  <div class="h-1.5 rounded-full mb-1 ${idx <= stepIdx ? 'bg-emerald-500' : 'bg-slate-200'}"></div>
+                  <span class="text-[10px] font-medium ${idx <= stepIdx ? 'text-emerald-700' : 'text-slate-400'}">${st}</span>
+                </div>`).join('')}
+            </div>
+          </div>`;
+      }).join('') || `<p class="text-sm text-slate-500">No orders placed yet.</p>`;
+    }
+
+    // ---- Admin Panel ----
+    function switchAdminTab(tab) {
+      document.querySelectorAll('.admin-tab').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`atab-${tab}`).classList.remove('hidden');
+      document.querySelectorAll('.atab-btn').forEach(b => {
+        b.classList.toggle('bg-rose-500', b.dataset.atab === tab);
+        b.classList.toggle('text-white', b.dataset.atab === tab);
+      });
+      if (tab === 'cakes') renderAdminCakes();
+      if (tab === 'orders') renderAdminOrders();
+      if (tab === 'users') {
+        document.getElementById('admin-users-body').innerHTML = db.users.map(u => `<tr><td class="px-4 py-3">${u.name}</td><td class="px-4 py-3">${u.email}</td><td class="px-4 py-3 capitalize">${u.role}</td></tr>`).join('');
+      }
+    }
+    function renderAdminCakes() {
+      document.getElementById('admin-cakes-body').innerHTML = db.cakes.map(c => `
+        <tr><td class="px-4 py-3 font-medium">${c.emoji} ${c.name}</td><td class="px-4 py-3">${c.cat} / ${c.sub}</td>
+        <td class="px-4 py-3">₹${c.price}</td>
+        <td class="px-4 py-3 text-right"><button onclick="deleteCake('${c.id}')" class="text-xs text-rose-600 font-semibold hover:underline">Delete</button></td></tr>`).join('');
+    }
+    function handleAddCake(e) {
+      e.preventDefault();
+      db.cakes.unshift({
+        id: 'c-' + Date.now(), name: document.getElementById('nc-name').value.trim(),
+        cat: document.getElementById('nc-cat').value, sub: document.getElementById('nc-sub').value,
+        price: parseFloat(document.getElementById('nc-price').value), baker: document.getElementById('nc-baker').value.trim(),
+        emoji: document.getElementById('nc-emoji').value.trim() || '🍰', desc: document.getElementById('nc-desc').value.trim()
+      });
+      e.target.reset(); saveDB(); renderAdminCakes(); toast('Cake added to catalog!');
+    }
+    function deleteCake(id) { db.cakes = db.cakes.filter(c => c.id !== id); saveDB(); renderAdminCakes(); toast('Cake deleted.'); }
+
+    function renderAdminOrders() {
+      document.getElementById('admin-orders-body').innerHTML = db.orders.map(o => {
+        const u = db.users.find(x => x.id === o.userId);
+        return `<tr>
+          <td class="px-4 py-3 font-semibold">${o.id}</td>
+          <td class="px-4 py-3">${u ? u.name : 'Customer'}</td>
+          <td class="px-4 py-3">₹${o.total}</td>
+          <td class="px-4 py-3 text-xs max-w-[200px] truncate">${o.address}</td>
+          <td class="px-4 py-3">
+            <select onchange="updateOrderStatus('${o.id}', this.value)" class="px-2 py-1 border rounded text-xs">
+              ${STATUS_STEPS.map(st => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+            </select>
+          </td></tr>`;
+      }).join('');
+    }
+    function updateOrderStatus(id, status) {
+      const o = db.orders.find(x => x.id === id);
+      if (o) { o.status = status; saveDB(); toast(`Order ${id} updated to ${status}`); }
+    }
+
+    updateAuthUI();
+    renderCakes();
+  </script>
+</body>
+</html>

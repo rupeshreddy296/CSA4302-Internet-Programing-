@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MedCare — Hospital Appointment Booking System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .modal-backdrop { background-color: rgba(15, 23, 42, 0.55); backdrop-filter: blur(2px); }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-white"></div>
+
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+      <button onclick="switchView('search')" class="flex items-center gap-2.5 text-left">
+        <div class="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-lg">+</div>
+        <div>
+          <span class="font-bold text-slate-900 block leading-tight">MedCare</span>
+          <span class="text-[11px] text-emerald-600 block">Hospital Appointments</span>
+        </div>
+      </button>
+      <div class="hidden md:flex items-center gap-1">
+        <button onclick="switchView('search')" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-slate-100">Find Doctors & Hospitals</button>
+        <button onclick="switchView('patient')" id="nav-patient" class="hidden px-3 py-2 rounded-md text-sm font-medium hover:bg-slate-100">My Appointments</button>
+        <button onclick="switchView('hospital')" id="nav-hospital" class="hidden px-3 py-2 rounded-md text-sm font-medium hover:bg-slate-100">Hospital Portal</button>
+        <button onclick="switchView('admin')" id="nav-admin" class="hidden px-3 py-2 rounded-md text-sm font-medium hover:bg-slate-100">Admin Dashboard</button>
+      </div>
+      <div class="flex items-center gap-2" id="auth-area"></div>
+    </div>
+  </nav>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-8">
+    <!-- SEARCH -->
+    <section id="view-search" class="view-section space-y-6">
+      <div class="bg-gradient-to-r from-emerald-600 to-teal-700 rounded-2xl p-6 sm:p-8 text-white shadow-sm">
+        <h1 class="text-2xl sm:text-3xl font-bold mb-1">Book a Doctor Appointment</h1>
+        <p class="text-emerald-100 text-sm mb-4">Search hospitals and specialists by location or specialty, view Google Maps directions, and submit check-in forms online.</p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white p-3 rounded-xl text-slate-800">
+          <input id="srch-loc" type="text" oninput="renderDoctors()" placeholder="Location (e.g. Chennai, Adyar)" class="px-3 py-2 border rounded-lg text-sm">
+          <select id="srch-spec" onchange="renderDoctors()" class="px-3 py-2 border rounded-lg text-sm">
+            <option value="">All Specialties</option>
+            <option value="Cardiology">Cardiology</option>
+            <option value="Dermatology">Dermatology</option>
+            <option value="Pediatrics">Pediatrics</option>
+          </select>
+          <button onclick="renderDoctors()" class="bg-emerald-600 text-white text-sm font-semibold rounded-lg py-2">Search</button>
+        </div>
+      </div>
+      <div id="doctors-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+    </section>
+
+    <!-- PATIENT DASHBOARD -->
+    <section id="view-patient" class="view-section hidden space-y-5">
+      <h2 class="text-2xl font-bold">My Appointments & Check-In History</h2>
+      <div class="bg-white rounded-xl border shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-600"><tr><th class="px-4 py-3">Doctor / Hospital</th><th class="px-4 py-3">Date / Slot</th><th class="px-4 py-3">Check-In Notes</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Action</th></tr></thead>
+            <tbody id="pat-appts-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOSPITAL PORTAL -->
+    <section id="view-hospital" class="view-section hidden max-w-xl">
+      <div class="bg-white p-6 rounded-xl border shadow-sm space-y-4">
+        <h2 class="text-xl font-bold">Hospital Details & Location</h2>
+        <form onsubmit="handleUpdateHospital(event)" class="space-y-3">
+          <input id="h-name" required type="text" placeholder="Hospital Name" class="w-full px-3 py-2 border rounded-lg text-sm">
+          <input id="h-loc" required type="text" placeholder="Location / Address" class="w-full px-3 py-2 border rounded-lg text-sm">
+          <button type="submit" class="px-5 py-2 bg-emerald-600 text-white text-sm font-semibold rounded-lg">Update Details</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ADMIN DASHBOARD -->
+    <section id="view-admin" class="view-section hidden space-y-5">
+      <h2 class="text-2xl font-bold">Admin Statistics & Management</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" id="admin-stats"></div>
+      <div class="bg-white rounded-xl border shadow-sm overflow-hidden">
+        <div class="p-4 border-b font-semibold">All Appointments</div>
+        <table class="w-full text-left text-sm"><thead class="bg-slate-50 text-xs uppercase text-slate-600"><tr><th class="px-4 py-3">Patient</th><th class="px-4 py-3">Doctor</th><th class="px-4 py-3">Date</th><th class="px-4 py-3">Status</th></tr></thead><tbody id="admin-appts-body" class="divide-y divide-slate-100"></tbody></table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Auth Modal -->
+  <div id="auth-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+      <div class="flex justify-between mb-4"><h3 class="text-xl font-bold">MedCare Login</h3><button onclick="closeModal('auth-modal')" class="text-slate-400 text-xl">&times;</button></div>
+      <form onsubmit="handleLogin(event)" class="space-y-3">
+        <input id="l-email" required type="email" placeholder="Email" class="w-full px-3 py-2 border rounded-lg text-sm">
+        <input id="l-pass" required type="password" placeholder="Password" class="w-full px-3 py-2 border rounded-lg text-sm">
+        <button type="submit" class="w-full py-2.5 bg-emerald-600 text-white font-semibold text-sm rounded-lg">Sign In</button>
+        <div class="flex gap-1.5 pt-2 border-t text-xs">
+          <button type="button" onclick="quickFill('patient')" class="flex-1 py-1.5 bg-slate-100 rounded">Patient</button>
+          <button type="button" onclick="quickFill('hospital')" class="flex-1 py-1.5 bg-teal-50 text-teal-700 rounded">Hospital</button>
+          <button type="button" onclick="quickFill('admin')" class="flex-1 py-1.5 bg-emerald-50 text-emerald-700 rounded">Admin</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Appointment & Check-In Modal -->
+  <div id="book-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+      <div class="flex justify-between mb-3"><h3 id="bk-doc-title" class="text-lg font-bold">Book Appointment</h3><button onclick="closeModal('book-modal')" class="text-slate-400 text-xl">&times;</button></div>
+      <form onsubmit="handleBook(event)" class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <input id="bk-date" required type="date" class="px-3 py-2 border rounded-lg text-sm">
+          <select id="bk-time" class="px-3 py-2 border rounded-lg text-sm"><option>09:30 AM</option><option>11:00 AM</option><option>03:00 PM</option><option>05:30 PM</option></select>
+        </div>
+        <textarea id="bk-notes" rows="2" placeholder="Check-in form: symptoms or reason for visit..." class="w-full px-3 py-2 border rounded-lg text-sm"></textarea>
+        <button type="submit" class="w-full py-2.5 bg-emerald-600 text-white font-semibold text-sm rounded-lg">Confirm & Submit Check-In</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const DB_KEY = 'medcare_db_v1';
+    const DEFAULT_DB = {
+      users: [
+        { id: 'u-admin', name: 'MedCare Admin', email: 'admin@medcare.com', password: 'admin123', role: 'admin' },
+        { id: 'u-hosp', name: 'Apollo Chennai', email: 'hospital@medcare.com', password: 'hosp123', role: 'hospital' },
+        { id: 'u-pat', name: 'Suresh R.', email: 'patient@medcare.com', password: 'pass123', role: 'patient' }
+      ],
+      doctors: [
+        { id: 'd-1', name: 'Dr. Ramesh Babu', spec: 'Cardiology', hospital: 'Apollo Heart Centre', loc: 'Chennai', rating: 4.9 },
+        { id: 'd-2', name: 'Dr. Anita Joseph', spec: 'Dermatology', hospital: 'MedCare Skin Clinic', loc: 'Adyar, Chennai', rating: 4.7 },
+        { id: 'd-3', name: 'Dr. Vijay Kumar', spec: 'Pediatrics', hospital: 'Rainbow Children Hospital', loc: 'Chennai', rating: 4.8 }
+      ],
+      appointments: [
+        { id: 'AP-1', userId: 'u-pat', patient: 'Suresh R.', doctor: 'Dr. Ramesh Babu', hospital: 'Apollo Heart Centre', date: '2027-01-08', time: '09:30 AM', notes: 'Routine BP check', status: 'Confirmed' }
+      ],
+      currentUser: null
+    };
+    let db = JSON.parse(localStorage.getItem(DB_KEY)) || structuredClone(DEFAULT_DB);
+    let activeDoc = null;
+    function saveDB() { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+    function toast(msg, err = false) {
+      const t = document.getElementById('toast'); t.textContent = msg;
+      t.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-white ${err ? 'bg-rose-600' : 'bg-emerald-600'}`;
+      t.classList.remove('hidden'); setTimeout(() => t.classList.add('hidden'), 3000);
+    }
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    function switchView(v) {
+      document.querySelectorAll('.view-section').forEach(s => s.classList.add('hidden'));
+      document.getElementById(`view-${v}`).classList.remove('hidden');
+      if (v === 'search') renderDoctors();
+      if (v === 'patient') renderPatient();
+      if (v === 'hospital') { document.getElementById('h-name').value = db.doctors[0].hospital; document.getElementById('h-loc').value = db.doctors[0].loc; }
+      if (v === 'admin') renderAdmin();
+    }
+    function updateAuthUI() {
+      document.getElementById('nav-patient').classList.toggle('hidden', db.currentUser?.role !== 'patient');
+      document.getElementById('nav-hospital').classList.toggle('hidden', db.currentUser?.role !== 'hospital');
+      document.getElementById('nav-admin').classList.toggle('hidden', db.currentUser?.role !== 'admin');
+      document.getElementById('auth-area').innerHTML = db.currentUser
+        ? `<span class="text-xs font-medium text-slate-600 hidden sm:inline">${db.currentUser.name}</span><button onclick="logout()" class="px-3 py-1.5 text-xs border rounded-lg">Logout</button>`
+        : `<button onclick="openModal('auth-modal')" class="px-4 py-1.5 text-sm font-semibold bg-emerald-600 text-white rounded-lg">Login</button>`;
+    }
+    function quickFill(r) {
+      document.getElementById('l-email').value = { admin: 'admin@medcare.com', hospital: 'hospital@medcare.com', patient: 'patient@medcare.com' }[r];
+      document.getElementById('l-pass').value = { admin: 'admin123', hospital: 'hosp123', patient: 'pass123' }[r];
+    }
+    function handleLogin(e) {
+      e.preventDefault();
+      const u = db.users.find(x => x.email === document.getElementById('l-email').value.trim() && x.password === document.getElementById('l-pass').value);
+      if (!u) return toast('Invalid login', true);
+      db.currentUser = u; saveDB(); closeModal('auth-modal'); updateAuthUI(); toast(`Welcome, ${u.name}!`);
+      switchView(u.role === 'admin' ? 'admin' : u.role === 'hospital' ? 'hospital' : 'patient');
+    }
+    function logout() { db.currentUser = null; saveDB(); updateAuthUI(); switchView('search'); }
+
+    function renderDoctors() {
+      const loc = (document.getElementById('srch-loc').value || '').toLowerCase();
+      const spec = document.getElementById('srch-spec').value;
+      document.getElementById('doctors-grid').innerHTML = db.doctors.filter(d => d.loc.toLowerCase().includes(loc) && (!spec || d.spec === spec)).map(d => `
+        <div class="bg-white rounded-xl border p-5 flex flex-col justify-between shadow-sm">
+          <div>
+            <div class="flex justify-between items-center"><span class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">${d.spec}</span><span class="text-xs font-bold text-amber-500">★ ${d.rating}</span></div>
+            <h3 class="font-bold text-lg mt-2">${d.name}</h3>
+            <p class="text-sm text-slate-600">${d.hospital}</p>
+            <p class="text-xs text-slate-500 mt-1">📍 ${d.loc} • <a href="https://maps.google.com/?q=${encodeURIComponent(d.hospital + ' ' + d.loc)}" target="_blank" class="text-emerald-600 underline">View Map</a></p>
+          </div>
+          <button onclick="openBook('${d.id}')" class="mt-4 w-full py-2 bg-emerald-600 text-white text-xs font-semibold rounded-lg hover:bg-emerald-700">Book Appointment</button>
+        </div>`).join('');
+    }
+    function openBook(id) {
+      if (!db.currentUser) { toast('Please login first.', true); return openModal('auth-modal'); }
+      activeDoc = db.doctors.find(x => x.id === id);
+      document.getElementById('bk-doc-title').textContent = activeDoc.name;
+      document.getElementById('bk-date').value = '2027-01-10';
+      openModal('book-modal');
+    }
+    function handleBook(e) {
+      e.preventDefault();
+      db.appointments.unshift({ id: 'AP-' + Math.floor(10 + Math.random() * 900), userId: db.currentUser.id, patient: db.currentUser.name, doctor: activeDoc.name, hospital: activeDoc.hospital, date: document.getElementById('bk-date').value, time: document.getElementById('bk-time').value, notes: document.getElementById('bk-notes').value.trim(), status: 'Confirmed' });
+      saveDB(); closeModal('book-modal'); toast('Appointment booked & check-in submitted!'); switchView('patient');
+    }
+    function renderPatient() {
+      document.getElementById('pat-appts-body').innerHTML = db.appointments.filter(a => a.userId === db.currentUser?.id).map(a => `
+        <tr><td class="px-4 py-3 font-medium">${a.doctor}<div class="text-xs text-slate-500">${a.hospital}</div></td><td class="px-4 py-3">${a.date} ${a.time}</td><td class="px-4 py-3 text-xs">${a.notes || '—'}</td><td class="px-4 py-3">${a.status}</td>
+        <td class="px-4 py-3 text-right">${a.status === 'Confirmed' ? `<button onclick="cancelAppt('${a.id}')" class="text-xs text-rose-600 font-semibold hover:underline">Cancel</button>` : '—'}</td></tr>`).join('');
+    }
+    function cancelAppt(id) { db.appointments.find(a => a.id === id).status = 'Cancelled'; saveDB(); renderPatient(); toast('Appointment cancelled.'); }
+    function handleUpdateHospital(e) { e.preventDefault(); db.doctors[0].hospital = document.getElementById('h-name').value.trim(); db.doctors[0].loc = document.getElementById('h-loc').value.trim(); saveDB(); toast('Hospital details & location updated.'); }
+    function renderAdmin() {
+      document.getElementById('admin-stats').innerHTML = `
+        <div class="bg-white p-5 rounded-xl border"><p class="text-xs text-slate-500">Total Doctors</p><p class="text-2xl font-bold">${db.doctors.length}</p></div>
+        <div class="bg-white p-5 rounded-xl border"><p class="text-xs text-slate-500">Appointments</p><p class="text-2xl font-bold">${db.appointments.length}</p></div>
+        <div class="bg-white p-5 rounded-xl border"><p class="text-xs text-slate-500">Avg Rating</p><p class="text-2xl font-bold text-amber-500">4.8 ★</p></div>`;
+      document.getElementById('admin-appts-body').innerHTML = db.appointments.map(a => `<tr><td class="px-4 py-3">${a.patient}</td><td class="px-4 py-3">${a.doctor}</td><td class="px-4 py-3">${a.date}</td><td class="px-4 py-3">${a.status}</td></tr>`).join('');
+    }
+    updateAuthUI(); renderDoctors();
+  </script>
+</body>
+</html>
